@@ -39,6 +39,10 @@
             <el-icon><Connection /></el-icon>
             DNS查询
           </el-menu-item>
+          <el-menu-item index="/loan-calc">
+            <el-icon><Connection /></el-icon>
+            房贷计算器
+          </el-menu-item>
         </el-menu>
         <el-button 
           class="about-btn" 
@@ -109,7 +113,12 @@
             <span>DNS查询</span>
           </div>
         </router-link>
-        
+        <router-link to="/loan-calc" class="nav-item" custom v-slot="{ navigate, isActive }">
+          <div class="nav-item" :class="{ active: isActive }" @click="navigate">
+            <el-icon><Connection /></el-icon>
+            <span>房贷计算器</span>
+          </div>
+        </router-link>
         <div class="nav-item" @click="showAbout">
           <el-icon><InfoFilled /></el-icon>
           <span>关于</span>

@@ -76,6 +76,12 @@ ip-tools/
   - 按主机数量划分
   - 自动计算最优划分
   - 显示详细子网信息
+  
+  房贷计算器
+  
+  ​	等额本息
+  
+  ​	等额本金
 
 ## 技术栈
 
@@ -111,9 +117,11 @@ ip-tools/
 
 ### 后端依赖
 ```
-Flask==3.0.0
+flask==3.0.0
 flask-cors==4.0.0
 ipaddress==1.0.23
+requests==2.31.0
+dnspython==2.4.2
 ```
 
 ## 部署要求
@@ -145,7 +153,7 @@ npm run dev
 ```bash
 cd backend
 python -m venv .venv
-source .venv/bin/activate  # Windows: .venv\Scripts\activate
+source .venv/bin/activate
 pip install -r requirements.txt
 python app.py
 ```
