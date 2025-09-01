@@ -49,3 +49,4 @@ dist-ssr
 backend/logs/
 *.log
 *.log.* 
+.venv
