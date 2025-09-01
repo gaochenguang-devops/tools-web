@@ -10,6 +10,7 @@ const IpLocation = () => import('../views/IpLocation.vue');
 const DnsQuery = () => import('../views/DnsQuery.vue');
 const LoanCalc = () => import('../views/LoanCalc.vue');
 const NetworkTest = () => import('../views/NetworkTest.vue');
+const EncodingTools = () => import('../views/EncodingTools.vue');
 
 const routes = [
   { path: '/', redirect: '/network-calc' },
@@ -21,7 +22,8 @@ const routes = [
   { path: '/ip-location', name: 'IpLocation', component: IpLocation },
   { path: '/dns-query', name: 'DnsQuery', component: DnsQuery },
   { path: '/loan-calc', name: 'LoanCalc', component: LoanCalc },
-  { path: '/network-test', name: 'NetworkTest', component: NetworkTest }
+  { path: '/network-test', name: 'NetworkTest', component: NetworkTest },
+  { path: '/encoding-tools', name: 'EncodingTools', component: EncodingTools }
 ];
 
 const router = createRouter({
