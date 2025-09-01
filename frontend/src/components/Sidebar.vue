@@ -222,30 +222,15 @@ import { Monitor, Collection, Switch, Operation, Location, Connection, Key } fro
   text-transform: uppercase;
   letter-spacing: 0.8px;
   margin-bottom: 18px;
-  background: linear-gradient(135deg, rgba(100, 116, 139, 0.12), rgba(148, 163, 184, 0.08));
+  background: rgba(100, 116, 139, 0.12);
   border-radius: 12px;
   margin: 0 12px 20px 12px;
   border-left: 4px solid #3b82f6;
-  position: relative;
-  backdrop-filter: blur(10px);
-  transition: all 0.3s ease;
 }
 
 .menu-group-title .el-icon {
   font-size: 15px;
   opacity: 0.8;
-  transition: all 0.3s ease;
-}
-
-.menu-group:hover .menu-group-title {
-  background: linear-gradient(135deg, rgba(100, 116, 139, 0.18), rgba(148, 163, 184, 0.12));
-  border-left-color: #6366f1;
-}
-
-.menu-group:hover .menu-group-title .el-icon {
-  opacity: 1;
-  transform: scale(1.1);
-  color: #6366f1;
 }
 
 .menu-items {
@@ -261,101 +246,39 @@ import { Monitor, Collection, Switch, Operation, Location, Connection, Key } fro
   gap: 14px;
   padding: 14px 22px;
   background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(20px);
   border-radius: 14px;
   margin: 0 12px 4px 12px;
   color: #475569;
   text-decoration: none;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: background-color 0.2s ease, color 0.2s ease;
   font-size: 14px;
   font-weight: 500;
-  position: relative;
-  overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.6);
-  animation: fadeInUp 0.4s ease-out;
-  animation-fill-mode: both;
 }
 
-@keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
 
-.menu-item:nth-child(1) { animation-delay: 0.1s; }
-.menu-item:nth-child(2) { animation-delay: 0.15s; }
-.menu-item:nth-child(3) { animation-delay: 0.2s; }
-.menu-item:nth-child(4) { animation-delay: 0.25s; }
-.menu-item:nth-child(5) { animation-delay: 0.3s; }
-
-.menu-item::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  background: var(--primary-gradient);
-  transform: scaleY(0);
-  transition: transform 0.3s ease;
-}
 
 .menu-item:hover {
-  background: linear-gradient(135deg, rgba(59, 130, 246, 0.15), rgba(147, 51, 234, 0.1));
+  background: rgba(59, 130, 246, 0.15);
   color: #3b82f6;
-  transform: translateX(6px) scale(1.02);
-  box-shadow: 0 6px 16px rgba(59, 130, 246, 0.25);
-  border-color: rgba(59, 130, 246, 0.3);
-}
-
-.menu-item:hover::before {
-  transform: scaleY(1);
 }
 
 .menu-item.router-link-active {
-  background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+  background: #3b82f6;
   color: white;
-  transform: translateX(6px) scale(1.02);
-  box-shadow: 0 8px 24px rgba(59, 130, 246, 0.35);
-  border: 1px solid rgba(255, 255, 255, 0.3);
   font-weight: 600;
-  position: relative;
-}
-
-.menu-item.router-link-active::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.1), transparent);
-  pointer-events: none;
-}
-
-.menu-item.router-link-active::before {
-  transform: scaleY(1);
 }
 
 .menu-item .el-icon {
   font-size: 16px;
-  transition: all 0.3s ease;
 }
 
 .menu-item:hover .el-icon {
-  transform: scale(1.15);
   color: #3b82f6;
 }
 
 .menu-item.router-link-active .el-icon {
-  transform: scale(1.1);
   color: white;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2));
 }
 
 .logo {
@@ -370,7 +293,6 @@ import { Monitor, Collection, Switch, Operation, Location, Connection, Key } fro
   width: 40px;
   height: 40px;
   color: white;
-  transition: all 0.3s ease;
 }
 
 .logo-icon svg {

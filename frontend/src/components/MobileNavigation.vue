@@ -54,7 +54,6 @@ import { Monitor, Collection, Connection, Key } from '@element-plus/icons-vue'
   right: 0;
   height: 70px;
   background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(20px);
   border-top: 1px solid rgba(0, 0, 0, 0.1);
   z-index: 1000;
 }
@@ -76,7 +75,7 @@ import { Monitor, Collection, Connection, Key } from '@element-plus/icons-vue'
   color: #666;
   font-size: 11px;
   text-decoration: none;
-  transition: all 0.3s ease;
+  transition: color 0.2s ease;
   min-width: 50px;
   border-radius: 12px;
   position: relative;
@@ -87,12 +86,10 @@ import { Monitor, Collection, Connection, Key } from '@element-plus/icons-vue'
 .nav-item .el-icon {
   font-size: 20px;
   margin-bottom: 4px;
-  transition: all 0.3s ease;
 }
 
 .nav-item:hover {
   color: #409EFF;
-  background: rgba(64, 158, 255, 0.1);
 }
 
 .nav-item.active {
@@ -108,12 +105,8 @@ import { Monitor, Collection, Connection, Key } from '@element-plus/icons-vue'
   transform: translateX(-50%);
   width: 20px;
   height: 3px;
-  background: linear-gradient(90deg, #409EFF, #67C23A);
+  background: #409EFF;
   border-radius: 0 0 2px 2px;
-}
-
-.nav-item.active .el-icon {
-  transform: scale(1.1);
 }
 
 @media screen and (max-width: 768px) {
