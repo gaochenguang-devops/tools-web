@@ -32,7 +32,7 @@ export function formatIp(data) {
   })
 }
 
-export function divideSubnet(data) {
+export function divideNetwork(data) {
   return request({
     url: '/network/divide',
     method: 'post',

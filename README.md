@@ -11,11 +11,21 @@ tools-web/
 │   ├── src/
 │   │   ├── api/             # API 接口
 │   │   │   ├── ip.js        # IP相关接口
-│   │   │   └── network.js   # 网络测试接口
+│   │   │   ├── network.js   # 网络测试接口
+│   │   │   └── encoding.js  # 编码转换接口
 │   │   ├── assets/          # 静态资源
 │   │   │   └── styles/      # 样式文件
-│   │   │       └── common.css
+│   │   │       ├── common.css
+│   │   │       └── loan-calculator.css  # 房贷计算器样式
 │   │   ├── components/      # 公共组件
+│   │   │   ├── Sidebar.vue         # 侧边栏组件
+│   │   │   ├── AboutDialog.vue     # 关于对话框组件
+│   │   │   ├── MobileNavigation.vue # 移动端导航组件
+│   │   │   └── loan/              # 房贷计算器组件
+│   │   │       ├── LoanInputForm.vue    # 贷款输入表单
+│   │   │       └── LoanResultDisplay.vue # 结果展示组件
+│   │   ├── composables/     # Vue 3 组合式函数
+│   │   │   └── useLoanCalculator.js # 房贷计算逻辑
 │   │   ├── config/          # 配置文件
 │   │   │   └── index.js     # 全局配置
 │   │   ├── router/          # 路由配置
@@ -26,14 +36,14 @@ tools-web/
 │   │   │   ├── NetworkCalc.vue    # 网段计算
 │   │   │   ├── IpSummary.vue      # IP汇总
 │   │   │   ├── IpConversion.vue   # IP转换
-│   │   │   ├── IpFormat.vue       # IP格式转换
+│   │   │   ├── IpTransform.vue    # IP格式转换
 │   │   │   ├── SubnetCalc.vue     # 子网划分
 │   │   │   ├── IpLocation.vue     # IP归属地查询
 │   │   │   ├── DnsQuery.vue       # DNS查询
 │   │   │   ├── NetworkTest.vue    # 网络连通性测试
 │   │   │   ├── EncodingTools.vue  # 编码转换工具
 │   │   │   └── LoanCalc.vue       # 房贷计算器
-│   │   ├── App.vue          # 根组件
+│   │   ├── App.vue          # 根组件（模块化重构）
 │   │   └── main.js          # 入口文件
 │   ├── index.html           # HTML 模板
 │   ├── package.json         # 依赖配置
@@ -55,11 +65,6 @@ tools-web/
 │   ├── middleware.py        # 中间件模块
 │   ├── app.py               # 主应用（重构后仅32行，含健康检查）
 │   ├── requirements.txt     # Python 依赖
-│   ├── test_app_structure.py # 应用结构测试
-│   ├── test_api_endpoints.py # API端点测试
-│   ├── test_comprehensive.py # 综合测试套件
-│   └── REFACTOR_SUMMARY.md  # 重构总结文档
-│
 ├── .gitignore               # Git 忽略配置
 ├── README.md                # 项目说明
 └── LICENSE                  # 许可证
@@ -80,24 +85,22 @@ tools-web/
   - 多个IP地址/网段汇总
   - 智能合并连续地址
   - 支持批量处理
+  - 按子网数量划分
+  - 按主机数量划分
+  - 自动计算最优划分
+  - 显示详细子网信息
+
 
 - **IP转换**
   - IPv4转IPv6
   - IPv6转IPv4
   - 支持批量转换
   - 自定义IPv6前缀
-
-- **IP格式转换**
   - 十进制 ↔ 二进制
   - 十进制 ↔ 十六进制
   - 掩码 ↔ CIDR
   - 批量转换支持
 
-- **子网划分**
-  - 按子网数量划分
-  - 按主机数量划分
-  - 自动计算最优划分
-  - 显示详细子网信息
 
 - **IP归属地查询**
   - 批量IP地理位置查询
@@ -168,23 +171,38 @@ tools-web/
 ### 💰 房贷计算器
 - **等额本息计算**
   - 月供金额计算
-  - 还款计划表
-  - 利息总额统计
+  - 完整还款计划表
+  - 利息总额和占比统计
+  - 支持CSV格式导出
 
 - **等额本金计算**
   - 递减月供计算
-  - 详细还款明细
+  - 详细还款明细表
+  - 首月还款额显示
   - 利息对比分析
+
+- **南京本地政策预设**
+  - 首套商贷（3.5%利率）
+  - 二套商贷（4.2%利率）
+  - 首套公积金（2.6%利率）
+  - 二套公积金（3.075%利率）
+  - 基于2025年8月最新政策
+
+- **数据导出功能**
+  - CSV格式导出
+  - 包含完整贷款参数和还款明细
+  - 支持千分位格式化显示
 
 ## 技术栈
 
 ### 前端
-- **Vue 3** - 渐进式JavaScript框架
+- **Vue 3** - 渐进式JavaScript框架（Composition API）
 - **Element Plus** - Vue 3 UI组件库
 - **Vite** - 现代化构建工具
 - **Vue Router** - 官方路由管理器
 - **Axios** - HTTP客户端
 - **EventSource** - Server-Sent Events支持
+- **Composables** - Vue 3组合式函数（useLoanCalculator）
 
 ### 后端
 - **Python 3.8+** - 编程语言
@@ -549,12 +567,39 @@ docker logs flask-backend
 4. 查看详细的DNS记录信息
 
 ### 房贷计算器
-1. 输入贷款金额、利率和期限
-2. 选择还款方式（等额本息/等额本金）
-3. 点击"计算"按钮
-4. 查看月供金额和还款计划
+1. **基本操作**
+   - 输入贷款金额（万元）、贷款年限、年利率
+   - 选择还款方式（等额本息/等额本金）
+   - 点击"立即计算"按钮
+   - 查看月供金额和详细还款计划
+
+2. **快速预设**
+   - 点击预设按钮快速应用常见贷款方案
+   - 支持南京本地最新房贷政策（2025年8月）
+   - 包含首套/二套房商贷和公积金贷款
+
+3. **结果查看**
+   - 核心指标：总利息、还款总额、月还款额、利息占比
+   - 还款明细表：期数、月还款额、本金、利息、剩余本金
+   - 支持显示前12期或全部还款明细
+
+4. **数据导出**
+   - 点击"导出结果"按钮
+   - 默认导出CSV格式（Excel可直接打开）
+   - 包含贷款参数、计算结果和完整还款明细
+   - 文件名自动包含日期标识
 
 ## 版本历史
+
+### v3.2.0 (2025-09-01)
+- 💰 **房贷计算器全面升级**
+- ✨ 新增南京2025年8月最新房贷政策预设
+- 📊 完善还款明细显示：支持等额本息/等额本金
+- 📁 新增CSV/JSON双格式导出功能
+- 🔧 修复数据格式化和显示问题
+- 🎨 优化组件架构：LoanInputForm、LoanResultDisplay模块化
+- 📱 响应式设计：移动端友好的计算器界面
+- ⚡️ 性能优化：composable模式重构计算逻辑
 
 ### v3.1.0 (2025-09-01)
 - 🎨 **前端架构优化**
@@ -639,6 +684,8 @@ docker logs flask-backend
 - **维护性增强**：清晰的模块边界，便于维护和扩展
 
 ## 待实现功能
+
+### 网络工具扩展
 - [ ] IP地址冲突检测
 - [ ] 网络性能测试（带宽测试）
 - [ ] WHOIS查询功能
@@ -647,6 +694,16 @@ docker logs flask-backend
 - [ ] 批量网络健康检查
 - [ ] 网络监控告警
 - [ ] 历史数据统计分析
+
+### 房贷计算器增强
+- [ ] 提前还款计算
+- [ ] 组合贷款计算（商贷+公积金）
+- [ ] 利率变动影响分析
+- [ ] 还款计划对比功能
+- [ ] Excel格式导出（.xlsx）
+- [ ] 图表可视化展示
+- [ ] 历史利率数据查询
+- [ ] 税费计算集成
 
 ## 贡献指南
 
@@ -671,9 +728,12 @@ docker logs flask-backend
 
 ### 🔧 开发体验
 - **热重载开发**：Vite构建工具，秒级热更新
+- **组件化架构**：模块化组件设计，易于维护和扩展
+- **Composable模式**：Vue 3组合式API，逻辑复用
 - **完整测试覆盖**：单元测试、集成测试、API测试
 - **Docker支持**：一键部署，支持开发和生产环境
 - **健康监控**：内置健康检查接口，支持容器监控
+- **TypeScript就绪**：代码结构支持TypeScript迁移
 
 ### 🌐 网络支持
 - **IPv4/IPv6双栈**：全面支持现代网络协议

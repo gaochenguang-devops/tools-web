@@ -33,17 +33,9 @@
               <el-icon><Collection /></el-icon>
               <span>IP汇总</span>
             </router-link>
-            <router-link to="/ip-conversion" class="menu-item">
+            <router-link to="/ip-transform" class="menu-item">
               <el-icon><Switch /></el-icon>
               <span>IP转换</span>
-            </router-link>
-            <router-link to="/ip-format" class="menu-item">
-              <el-icon><Operation /></el-icon>
-              <span>格式转换</span>
-            </router-link>
-            <router-link to="/subnet-calc" class="menu-item">
-              <el-icon><Operation /></el-icon>
-              <span>子网划分</span>
             </router-link>
             <router-link to="/ip-location" class="menu-item">
               <el-icon><Location /></el-icon>

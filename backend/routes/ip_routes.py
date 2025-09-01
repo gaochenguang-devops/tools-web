@@ -10,6 +10,7 @@ from utils.ip_tools import (
     ip_dec_to_bin, ip_bin_to_dec,
     ip_dec_to_hex, ip_hex_to_dec,
     mask_to_cidr, cidr_to_mask,
+    mac_to_binary, binary_to_mac,
     divide_network, query_ip_location
 )
 from utils.logger import app_logger, api_logger
@@ -103,7 +104,9 @@ def format_ip():
             'dec2hex': ip_dec_to_hex,
             'hex2dec': ip_hex_to_dec,
             'mask2cidr': mask_to_cidr,
-            'cidr2mask': cidr_to_mask
+            'cidr2mask': cidr_to_mask,
+            'mac2bin': mac_to_binary,
+            'bin2mac': binary_to_mac
         }
 
         if convert_type not in convert_funcs:
@@ -129,7 +132,7 @@ def divide_subnet():
     try:
         data = request.json
         network = data.get('network')
-        divide_type = data.get('divideType')
+        divide_type = data.get('type')  # 修正参数名
         value = data.get('value')
         
         if not all([network, divide_type, value]):

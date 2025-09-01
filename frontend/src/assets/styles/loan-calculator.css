@@ -1,0 +1,246 @@
+/* 房贷计算器独立样式文件 */
+
+/* 基础卡片样式 */
+.loan-card {
+  margin-bottom: 24px;
+  border-radius: 12px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+}
+
+.loan-card-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+/* 表单样式 */
+.loan-form {
+  padding: 20px 0;
+}
+
+.loan-form .el-form-item {
+  margin-bottom: 20px;
+}
+
+.loan-form .el-form-item__label {
+  font-weight: 500;
+  color: var(--el-text-color-primary);
+}
+
+/* 还款方式下拉框样式 */
+.payment-method-container {
+  width: 100%;
+}
+
+/* 还款方式说明样式 */
+.payment-description {
+  padding: 12px;
+  background-color: var(--el-bg-color-page);
+  border-radius: 8px;
+  border: 1px solid var(--el-border-color-lighter);
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 60px;
+  display: flex;
+  align-items: center;
+}
+
+.payment-desc-item {
+  font-size: 14px;
+  color: var(--el-text-color-regular);
+  line-height: 1.6;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: break-word;
+  text-align: left;
+  writing-mode: horizontal-tb;
+  direction: ltr;
+}
+
+.payment-desc-item span {
+  flex: 1;
+  display: inline;
+}
+
+.payment-desc-item .el-tag {
+  flex-shrink: 0;
+}
+
+/* 快速设置样式 */
+.loan-quick-settings {
+  margin-top: 20px;
+}
+
+.loan-quick-buttons {
+  text-align: center;
+}
+
+.loan-quick-buttons .preset-row {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.loan-quick-buttons .preset-row:last-child {
+  margin-bottom: 0;
+}
+
+.loan-quick-buttons .el-button-group {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* 操作按钮样式 */
+.loan-action-buttons {
+  margin-top: 24px;
+  text-align: center;
+}
+
+.loan-action-buttons .el-button {
+  margin: 0 8px;
+  min-width: 120px;
+}
+
+/* 结果展示样式 */
+.loan-result-section {
+  margin-top: 24px;
+}
+
+.loan-summary-card {
+  margin-bottom: 24px;
+  border-radius: 12px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+}
+
+.loan-result-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 16px;
+  padding: 20px 0;
+}
+
+.loan-metric-item {
+  text-align: center;
+  padding: 16px;
+  background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+  border-radius: 8px;
+  border: 1px solid var(--el-border-color-lighter);
+}
+
+.loan-metric-label {
+  font-size: 14px;
+  color: var(--el-text-color-regular);
+  margin-bottom: 8px;
+  display: block;
+}
+
+.loan-metric-value {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--el-color-primary);
+  display: block;
+}
+
+/* 表格样式 */
+.loan-table-container {
+  margin-top: 20px;
+}
+
+.loan-table-controls {
+  margin-bottom: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* 移动端适配 */
+@media screen and (max-width: 768px) {
+  .payment-radio-group {
+    gap: 12px;
+  }
+  
+  .payment-description {
+    padding: 10px;
+  }
+  
+  .payment-desc-item {
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  
+  .loan-action-buttons .el-button {
+    margin: 4px;
+    min-width: 100px;
+  }
+  
+  .loan-result-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+
+@media screen and (max-width: 480px) {
+  .loan-quick-buttons .el-button-group {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  
+  .loan-quick-buttons .el-button {
+    width: 100%;
+    margin: 4px 0;
+  }
+  
+  .loan-action-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  
+  .loan-action-buttons .el-button {
+    width: 100%;
+    margin: 0;
+  }
+}
+
+/* 强制修复文字方向问题 */
+.payment-description,
+.payment-desc-item,
+.payment-desc-item * {
+  writing-mode: horizontal-tb !important;
+  text-orientation: mixed !important;
+  direction: ltr !important;
+  unicode-bidi: normal !important;
+}
+
+/* Element Plus 组件样式覆盖 */
+.el-radio-group {
+  display: flex !important;
+  flex-direction: column !important;
+  width: 100% !important;
+}
+
+.el-radio {
+  margin-right: 0 !important;
+  margin-bottom: 8px !important;
+  width: auto !important;
+  display: flex !important;
+  align-items: center !important;
+}
+
+.el-radio__label {
+  padding-left: 8px !important;
+  font-size: 14px !important;
+  white-space: nowrap !important;
+  display: inline !important;
+}
