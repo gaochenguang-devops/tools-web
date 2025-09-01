@@ -436,5 +436,31 @@ def trace_route_stream():
         return jsonify({'error': str(e)}), 400
 
 if __name__ == '__main__':
-    app_logger.info("Application starting...")
-    app.run(host='0.0.0.0', port=5000)
+    import os
+    
+    # 从环境变量获取配置
+    flask_env = os.getenv('FLASK_ENV', 'development')
+    flask_debug = os.getenv('FLASK_DEBUG', '1').lower() in ['1', 'true', 'yes']
+    host = os.getenv('FLASK_HOST', '0.0.0.0')
+    port = int(os.getenv('FLASK_PORT', '5000'))
+    
+    app_logger.info(f"Application starting in {flask_env} mode...")
+    app_logger.info(f"Debug mode: {flask_debug}")
+    app_logger.info(f"Listening on {host}:{port}")
+    
+    if flask_env == 'production':
+        # 生产环境配置
+        app.run(
+            host=host,
+            port=port,
+            debug=False,
+            threaded=True
+        )
+    else:
+        # 开发环境配置
+        app.run(
+            host=host,
+            port=port,
+            debug=flask_debug,
+            threaded=True
+        )
