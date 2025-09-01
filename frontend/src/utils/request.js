@@ -1,9 +1,8 @@
 import axios from 'axios'
 import { ElMessage } from 'element-plus'
-import { baseURL } from '../config'
 
 const service = axios.create({
-  baseURL,
+  baseURL: '/api',
   timeout: 15000,
   headers: {
     'Content-Type': 'application/json'
