@@ -3,7 +3,7 @@
 """
 from flask import Blueprint, request, jsonify
 from utils.dns_tools import query_dns_records
-from utils.network_tools import ping_host, scan_ports, traceroute, traceroute_stream, ping_stream, port_scan_stream
+from utils.network_tools import ping_host, scan_ports, traceroute, ping_stream, port_scan_stream, scan_sessions
 from utils.logger import app_logger, api_logger
 
 def batch_ping(hosts, count=4, timeout=3):
@@ -83,6 +83,12 @@ def port_scan():
         if not ports:
             api_logger.warning(f"Empty ports list for host: {host}")
             return jsonify({'error': '端口列表不能为空'}), 400
+        
+        # 端口数量限制验证
+        MAX_PORTS = 200
+        if len(ports) > MAX_PORTS:
+            api_logger.warning(f"Port scan request exceeds limit - Host: {host}, Ports: {len(ports)}")
+            return jsonify({'error': f'端口数量不能超过{MAX_PORTS}个，当前请求{len(ports)}个端口'}), 400
             
         result = scan_ports(host, ports, timeout)
         api_logger.info(f"Port scan successful - Host: {host}, Ports: {len(ports)}")
@@ -151,13 +157,35 @@ def ping_stream_api():
         return jsonify({'error': str(e)}), 400
 
 
+@network_bp.route('/network/stop-port-scan', methods=['POST'])
+def stop_port_scan():
+    """停止端口扫描"""
+    try:
+        data = request.json
+        session_id = data.get('session_id')
+        
+        if not session_id:
+            return jsonify({'error': '会话ID不能为空'}), 400
+        
+        if session_id in scan_sessions:
+            scan_sessions[session_id].set()
+            api_logger.info(f"Port scan stopped - Session: {session_id}")
+            return jsonify({'message': '扫描已停止'})
+        else:
+            return jsonify({'error': '扫描会话不存在或已结束'}), 404
+            
+    except Exception as e:
+        app_logger.error(f"Stop port scan failed", exc_info=True)
+        return jsonify({'error': str(e)}), 400
+
+
 @network_bp.route('/network/port-scan-stream', methods=['GET'])
 def port_scan_stream_api():
     try:
         host = request.args.get('host')
         ports_str = request.args.get('ports', '')
         timeout = int(request.args.get('timeout', 3))
-        max_threads = int(request.args.get('maxThreads', 50))
+        max_threads = int(request.args.get('maxThreads', 20))
         
         if not host:
             api_logger.warning("Empty host for port scan stream")
@@ -173,15 +201,39 @@ def port_scan_stream_api():
         except ValueError:
             return jsonify({'error': '端口格式错误'}), 400
         
+        # 端口数量限制验证
+        MAX_PORTS = 200
+        if len(ports) > MAX_PORTS:
+            api_logger.warning(f"Port scan request exceeds limit - Host: {host}, Ports: {len(ports)}")
+            return jsonify({'error': f'端口数量不能超过{MAX_PORTS}个，当前请求{len(ports)}个端口'}), 400
+        
+        # 创建扫描会话
+        import uuid
+        import threading
+        session_id = str(uuid.uuid4())
+        stop_event = threading.Event()
+        scan_sessions[session_id] = stop_event
+        
         def generate():
             try:
-                for chunk in port_scan_stream(host, ports, timeout, max_threads):
+                import json
+                # 发送会话ID
+                yield f"data: {json.dumps({'type': 'session', 'session_id': session_id})}\n\n"
+                
+                for chunk in port_scan_stream(host, ports, timeout, max_threads, stop_event):
                     yield chunk
+                    if stop_event.is_set():
+                        break
+                        
                 api_logger.info(f"Port scan stream successful - Host: {host}, Ports: {len(ports)}")
             except Exception as e:
                 app_logger.error(f"Port scan stream failed - Host: {host}", exc_info=True)
                 import json
                 yield f"data: {json.dumps({'type': 'error', 'message': str(e)})}\n\n"
+            finally:
+                # 清理会话
+                if session_id in scan_sessions:
+                    del scan_sessions[session_id]
         
         from flask import current_app
         return current_app.response_class(

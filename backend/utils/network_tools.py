@@ -1,13 +1,15 @@
 import subprocess
 import socket
-import threading
-import time
-import re
 import platform
-import concurrent.futures
+import time
 import ipaddress
 from typing import List, Dict, Any
-import json
+import concurrent.futures
+import threading
+import uuid
+
+# 全局扫描管理器
+scan_sessions = {}
 
 def is_ipv6_address(host: str) -> bool:
     """
@@ -468,13 +470,14 @@ def scan_ports(host: str, ports: List[int], timeout: int = 3, max_threads: int =
         'results': results
     }
 
-def port_scan_stream(host: str, ports: List[int], timeout: int = 3, max_threads: int = 50):
+def port_scan_stream(host: str, ports: List[int], timeout: int = 3, max_threads: int = 50, stop_event=None):
     """
     流式端口扫描功能 - 实时输出每个端口的扫描结果
     :param host: 目标主机
     :param ports: 端口列表
     :param timeout: 超时时间
     :param max_threads: 最大线程数
+    :param stop_event: 停止事件标志
     :yield: 每个端口的扫描结果
     """
     import json
@@ -494,16 +497,24 @@ def port_scan_stream(host: str, ports: List[int], timeout: int = 3, max_threads:
         
         def scan_single_port(port):
             """扫描单个端口的线程函数"""
+            if stop_event and stop_event.is_set():
+                return
             result = scan_port(host, port, timeout)
-            result_queue.put(result)
+            if not (stop_event and stop_event.is_set()):
+                result_queue.put(result)
         
         # 启动线程池
         threads = []
         for i in range(0, len(ports), max_threads):
+            if stop_event and stop_event.is_set():
+                break
+                
             batch_ports = ports[i:i + max_threads]
             batch_threads = []
             
             for port in batch_ports:
+                if stop_event and stop_event.is_set():
+                    break
                 thread = threading.Thread(target=scan_single_port, args=(port,))
                 thread.start()
                 batch_threads.append(thread)
@@ -513,6 +524,11 @@ def port_scan_stream(host: str, ports: List[int], timeout: int = 3, max_threads:
             # 等待当前批次完成并收集结果
             for thread in batch_threads:
                 thread.join()
+            
+            # 检查是否被停止
+            if stop_event and stop_event.is_set():
+                yield f"data: {json.dumps({'type': 'stopped', 'message': '扫描已停止'})}\n\n"
+                break
             
             # 收集这批的结果
             batch_results = []
