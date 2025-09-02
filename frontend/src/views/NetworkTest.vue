@@ -103,32 +103,58 @@
                 </el-radio-group>
               </el-form-item>
               <el-form-item v-if="portForm.mode === 'range'" label="端口范围">
-                <el-input-number v-model="portForm.startPort" :min="1" :max="65535" placeholder="起始端口" />
-                <span style="margin: 0 10px;">-</span>
-                <el-input-number v-model="portForm.endPort" :min="1" :max="65535" placeholder="结束端口" />
+                <div class="port-range-input">
+                  <el-input-number v-model="portForm.startPort" :min="1" :max="65535" placeholder="起始端口" />
+                  <span style="margin: 0 10px;">-</span>
+                  <el-input-number v-model="portForm.endPort" :min="1" :max="65535" placeholder="结束端口" />
+                </div>
+                <div class="port-limit-hint">
+                  <el-text type="info" size="small">
+                    <el-icon><InfoFilled /></el-icon>
+                    最多支持扫描200个端口，当前范围: {{ getPortRangeCount() }}个端口
+                  </el-text>
+                </div>
               </el-form-item>
               <el-form-item v-if="portForm.mode === 'custom'" label="自定义端口">
                 <el-input
                   v-model="portForm.customPorts"
                   placeholder="请输入端口号，用逗号分隔，如：80,443,8080"
                 />
+                <div class="port-limit-hint">
+                  <el-text type="info" size="small">
+                    <el-icon><InfoFilled /></el-icon>
+                    最多支持扫描200个端口，请合理控制端口数量
+                  </el-text>
+                </div>
               </el-form-item>
               <el-form-item label="超时时间">
                 <el-input-number v-model="portForm.timeout" :min="1" :max="10" />
                 <span class="unit">秒</span>
               </el-form-item>
               <el-form-item>
-                <el-button type="primary" @click="startPortScan" :loading="portLoading">
+                <el-button type="primary" @click="startPortScan" :loading="portLoading" :disabled="portLoading">
                   <el-icon><Search /></el-icon>
-                  开始端口扫描
+                  {{ portLoading ? '扫描中...' : '开始端口扫描' }}
                 </el-button>
-                <el-button @click="clearPortResults">清空结果</el-button>
+                <el-button v-if="portLoading" type="danger" @click="stopPortScan">
+                  停止扫描
+                </el-button>
+                <el-button @click="clearPortResults" :disabled="portLoading">清空结果</el-button>
               </el-form-item>
             </el-form>
 
             <!-- 端口扫描结果 -->
             <div v-if="portScanResult" class="results-section">
-              <h3>端口扫描结果</h3>
+              <div class="results-header">
+                <h3>端口扫描结果</h3>
+                <div class="filter-controls">
+                  <el-radio-group v-model="portFilter" size="small">
+                    <el-radio-button value="all">全部 ({{ portScanResult.results.length }})</el-radio-button>
+                    <el-radio-button value="open">开放 ({{ portScanResult.open_ports }})</el-radio-button>
+                    <el-radio-button value="closed">关闭 ({{ portScanResult.closed_ports }})</el-radio-button>
+                  </el-radio-group>
+                </div>
+              </div>
               <el-card class="scan-summary">
                 <div class="summary-stats">
                   <div class="stat-item">
@@ -154,7 +180,7 @@
                 </div>
               </el-card>
 
-              <el-table :data="portScanResult.results" style="width: 100%; margin-top: 20px;">
+              <el-table :data="filteredPortResults" style="width: 100%; margin-top: 20px;">
                 <el-table-column prop="port" label="端口" width="80" />
                 <el-table-column prop="service" label="服务" width="120" />
                 <el-table-column prop="status" label="状态" width="100">
@@ -243,9 +269,9 @@
 </template>
 
 <script>
-import { ref, reactive } from 'vue'
+import { ref, reactive, computed } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Monitor, Connection, Search, Position } from '@element-plus/icons-vue'
+import { Monitor, Connection, Search, Position, InfoFilled } from '@element-plus/icons-vue'
 import { networkTest } from '../api/network'
 
 // IPv6地址验证函数
@@ -273,7 +299,8 @@ export default {
     Monitor,
     Connection,
     Search,
-    Position
+    Position,
+    InfoFilled
   },
   setup() {
     const activeTab = ref('ping')
@@ -292,12 +319,14 @@ export default {
       host: '',
       mode: 'common',
       startPort: 1,
-      endPort: 1000,
+      endPort: 200,
       customPorts: '',
       timeout: 3
     })
     const portLoading = ref(false)
     const portScanResult = ref(null)
+    const portEventSource = ref(null)
+    const portFilter = ref('all') // 端口筛选: all, open, closed
     
     // 路由追踪相关
     const traceForm = reactive({
@@ -402,6 +431,11 @@ export default {
           ElMessage.warning('起始端口不能大于结束端口')
           return
         }
+        const portCount = portForm.endPort - portForm.startPort + 1
+        if (portCount > 200) {
+          ElMessage.warning(`端口范围过大，最多支持200个端口，当前范围包含${portCount}个端口`)
+          return
+        }
         for (let i = portForm.startPort; i <= portForm.endPort; i++) {
           ports.push(i)
         }
@@ -414,6 +448,10 @@ export default {
           ports = portForm.customPorts.split(',').map(p => parseInt(p.trim())).filter(p => p > 0 && p <= 65535)
           if (ports.length === 0) {
             ElMessage.warning('请输入有效的端口号')
+            return
+          }
+          if (ports.length > 200) {
+            ElMessage.warning(`自定义端口数量过多，最多支持200个端口，当前输入${ports.length}个端口`)
             return
           }
         } catch (error) {
@@ -435,11 +473,11 @@ export default {
       try {
         const { portScanStream } = await import('../api/network')
         
-        portScanStream(
+        portEventSource.value = portScanStream(
           portForm.host,
           ports,
           portForm.timeout,
-          50, // maxThreads
+          20, // maxThreads
           // onMessage
           (data) => {
             if (data.type === 'start') {
@@ -460,12 +498,14 @@ export default {
           (error) => {
             ElMessage.error(`端口扫描失败: ${error}`)
             portLoading.value = false
+            portEventSource.value = null
           },
           // onComplete
           (data) => {
             portScanResult.value = data.summary
             ElMessage.success('端口扫描完成')
             portLoading.value = false
+            portEventSource.value = null
           }
         )
         
@@ -544,7 +584,32 @@ export default {
     }
     
     const clearPortResults = () => {
+      if (portEventSource.value) {
+        portEventSource.value.close()
+        portEventSource.value = null
+      }
       portScanResult.value = null
+      portFilter.value = 'all'
+    }
+    
+    // 停止端口扫描
+    const stopPortScan = async () => {
+      if (portEventSource.value) {
+        // 如果有会话ID，调用后端停止接口
+        if (portEventSource.value.sessionId) {
+          try {
+            const { stopPortScan: stopPortScanAPI } = await import('../api/network')
+            await stopPortScanAPI(portEventSource.value.sessionId)
+            ElMessage.info('已停止端口扫描')
+          } catch (error) {
+            ElMessage.warning('停止扫描请求失败，但已关闭前端连接')
+          }
+        }
+        
+        portEventSource.value.close()
+        portEventSource.value = null
+      }
+      portLoading.value = false
     }
     
     const clearTraceResults = () => {
@@ -555,6 +620,31 @@ export default {
       traceResult.value = null
       traceProgress.value = 0
     }
+    
+    // 计算端口范围数量
+    const getPortRangeCount = () => {
+      if (portForm.startPort && portForm.endPort && portForm.startPort <= portForm.endPort) {
+        return portForm.endPort - portForm.startPort + 1
+      }
+      return 0
+    }
+    
+    // 筛选端口扫描结果
+    const filteredPortResults = computed(() => {
+      if (!portScanResult.value || !portScanResult.value.results) {
+        return []
+      }
+      
+      const results = portScanResult.value.results
+      switch (portFilter.value) {
+        case 'open':
+          return results.filter(result => result.status === 'open')
+        case 'closed':
+          return results.filter(result => result.status === 'closed')
+        default:
+          return results
+      }
+    })
     
     // 获取状态类型
     const getStatusType = (status) => {
@@ -595,6 +685,10 @@ export default {
       clearPingResults,
       clearPortResults,
       clearTraceResults,
+      stopPortScan,
+      getPortRangeCount,
+      filteredPortResults,
+      portFilter,
       getStatusType,
       getStatusText,
       getIPType,
@@ -787,6 +881,45 @@ export default {
   font-size: 13px;
 }
 
+.port-range-input {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.port-limit-hint {
+  margin-top: 8px;
+  padding: 8px 12px;
+  background: #f0f9ff;
+  border: 1px solid #e1f5fe;
+  border-radius: 4px;
+  color: #0288d1;
+}
+
+.port-limit-hint .el-icon {
+  margin-right: 4px;
+}
+
+.results-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+  gap: 15px;
+}
+
+.results-header h3 {
+  margin: 0;
+  color: #303133;
+}
+
+.filter-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 @media (max-width: 768px) {
   .network-test {
     padding: 10px;
@@ -803,6 +936,17 @@ export default {
   
   .detail-list {
     grid-template-columns: 1fr;
+  }
+  
+  .results-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  
+  .port-range-input {
+    flex-direction: column;
+    gap: 5px;
   }
 }
 </style>

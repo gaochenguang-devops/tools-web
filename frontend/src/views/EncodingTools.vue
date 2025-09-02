@@ -17,6 +17,12 @@
                 <el-radio value="url_decode">URL解码</el-radio>
                 <el-radio value="html_encode">HTML编码</el-radio>
                 <el-radio value="html_decode">HTML解码</el-radio>
+                <el-radio value="unicode_encode">Unicode编码</el-radio>
+                <el-radio value="unicode_decode">Unicode解码</el-radio>
+                <el-radio value="hex_encode">十六进制编码</el-radio>
+                <el-radio value="hex_decode">十六进制解码</el-radio>
+                <el-radio value="char_to_ascii">字符转ASCII</el-radio>
+                <el-radio value="ascii_to_char">ASCII转字符</el-radio>
               </el-radio-group>
             </el-form-item>
 
@@ -154,6 +160,174 @@
           </div>
         </el-tab-pane>
 
+        <!-- 时间戳转换 -->
+        <el-tab-pane label="时间戳转换" name="timestamp">
+          <el-form @submit.prevent="convertTimestamp" class="page-form">
+            <el-form-item class="radio-group-item">
+              <el-radio-group v-model="timestampOperation" class="format-radio">
+                <el-radio value="timestamp_to_datetime">时间戳转日期</el-radio>
+                <el-radio value="datetime_to_timestamp">日期转时间戳</el-radio>
+              </el-radio-group>
+            </el-form-item>
+
+            <el-form-item label="时间戳类型" v-if="timestampOperation === 'timestamp_to_datetime'">
+              <el-select v-model="timestampType" placeholder="选择时间戳类型">
+                <el-option label="秒 (Unix时间戳)" value="seconds"></el-option>
+                <el-option label="毫秒 (JavaScript时间戳)" value="milliseconds"></el-option>
+                <el-option label="微秒" value="microseconds"></el-option>
+              </el-select>
+            </el-form-item>
+
+            <el-form-item class="textarea-item">
+              <el-input
+                v-model="timestampInput"
+                type="textarea"
+                :rows="8"
+                :placeholder="timestampPlaceholder"
+                @keyup.ctrl.enter="convertTimestamp">
+              </el-input>
+            </el-form-item>
+
+            <el-form-item class="button-group">
+              <el-button type="primary" @click="convertTimestamp" :loading="timestampLoading">转换</el-button>
+              <el-button @click="clearTimestampInput">清空输入</el-button>
+              <el-button type="success" @click="copyTimestampResult" :disabled="!timestampResults.length">复制结果</el-button>
+            </el-form-item>
+          </el-form>
+
+          <div v-if="timestampResults.length" class="result">
+            <h3 class="result-title">转换结果:</h3>
+            <el-table :data="timestampResults" border stripe>
+              <el-table-column prop="index" label="序号" width="80" align="center"></el-table-column>
+              <el-table-column prop="input" label="输入内容" min-width="200" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="output" label="转换结果" min-width="200" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="status" label="状态" width="100" align="center">
+                <template #default="scope">
+                  <el-tag :type="scope.row.status === 'success' ? 'success' : 'danger'">
+                    {{ scope.row.status === 'success' ? '成功' : '失败' }}
+                  </el-tag>
+                </template>
+              </el-table-column>
+            </el-table>
+          </div>
+        </el-tab-pane>
+
+        <!-- 颜色转换 -->
+        <el-tab-pane label="颜色转换" name="color">
+          <el-form @submit.prevent="convertColor" class="page-form">
+            <el-form-item class="radio-group-item">
+              <el-radio-group v-model="colorOperation" class="format-radio">
+                <el-radio value="hex_to_rgb">HEX转RGB</el-radio>
+                <el-radio value="rgb_to_hex">RGB转HEX</el-radio>
+              </el-radio-group>
+            </el-form-item>
+
+            <el-form-item class="textarea-item">
+              <el-input
+                v-model="colorInput"
+                type="textarea"
+                :rows="8"
+                :placeholder="colorPlaceholder"
+                @keyup.ctrl.enter="convertColor">
+              </el-input>
+            </el-form-item>
+
+            <el-form-item class="button-group">
+              <el-button type="primary" @click="convertColor" :loading="colorLoading">转换</el-button>
+              <el-button @click="clearColorInput">清空输入</el-button>
+              <el-button type="success" @click="copyColorResult" :disabled="!colorResults.length">复制结果</el-button>
+            </el-form-item>
+          </el-form>
+
+          <div v-if="colorResults.length" class="result">
+            <h3 class="result-title">转换结果:</h3>
+            <el-table :data="colorResults" border stripe>
+              <el-table-column prop="index" label="序号" width="80" align="center"></el-table-column>
+              <el-table-column prop="input" label="输入内容" min-width="150" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="output" label="转换结果" min-width="150" show-overflow-tooltip>
+                <template #default="scope">
+                  <div style="display: flex; align-items: center; gap: 10px;">
+                    <span>{{ scope.row.output }}</span>
+                    <div v-if="scope.row.status === 'success'" 
+                         :style="{width: '20px', height: '20px', backgroundColor: getColorPreview(scope.row), border: '1px solid #ddd', borderRadius: '3px'}"></div>
+                  </div>
+                </template>
+              </el-table-column>
+              <el-table-column prop="status" label="状态" width="100" align="center">
+                <template #default="scope">
+                  <el-tag :type="scope.row.status === 'success' ? 'success' : 'danger'">
+                    {{ scope.row.status === 'success' ? '成功' : '失败' }}
+                  </el-tag>
+                </template>
+              </el-table-column>
+            </el-table>
+          </div>
+        </el-tab-pane>
+
+        <!-- 进制转换 -->
+        <el-tab-pane label="进制转换" name="base">
+          <el-form @submit.prevent="convertBase" class="page-form">
+            <el-row :gutter="20">
+              <el-col :span="12">
+                <el-form-item label="源进制">
+                  <el-select v-model="fromBase" placeholder="选择源进制">
+                    <el-option label="二进制 (2)" :value="2"></el-option>
+                    <el-option label="八进制 (8)" :value="8"></el-option>
+                    <el-option label="十进制 (10)" :value="10"></el-option>
+                    <el-option label="十六进制 (16)" :value="16"></el-option>
+                  </el-select>
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item label="目标进制">
+                  <el-select v-model="toBase" placeholder="选择目标进制">
+                    <el-option label="二进制 (2)" :value="2"></el-option>
+                    <el-option label="八进制 (8)" :value="8"></el-option>
+                    <el-option label="十进制 (10)" :value="10"></el-option>
+                    <el-option label="十六进制 (16)" :value="16"></el-option>
+                  </el-select>
+                </el-form-item>
+              </el-col>
+            </el-row>
+
+            <el-form-item class="textarea-item">
+              <el-input
+                v-model="baseInput"
+                type="textarea"
+                :rows="8"
+                :placeholder="basePlaceholder"
+                @keyup.ctrl.enter="convertBase">
+              </el-input>
+            </el-form-item>
+
+            <el-form-item class="button-group">
+              <el-button type="primary" @click="convertBase" :loading="baseLoading">转换</el-button>
+              <el-button @click="clearBaseInput">清空输入</el-button>
+              <el-button type="success" @click="copyBaseResult" :disabled="!baseResults.length">复制结果</el-button>
+            </el-form-item>
+          </el-form>
+
+          <div v-if="baseResults.length" class="result">
+            <h3 class="result-title">转换结果:</h3>
+            <el-table :data="baseResults" border stripe>
+              <el-table-column prop="index" label="序号" width="80" align="center"></el-table-column>
+              <el-table-column prop="input" label="输入数值" min-width="150" show-overflow-tooltip></el-table-column>
+              <el-table-column prop="output" label="转换结果" min-width="150" show-overflow-tooltip>
+                <template #default="scope">
+                  <code class="base-value">{{ scope.row.output }}</code>
+                </template>
+              </el-table-column>
+              <el-table-column prop="status" label="状态" width="100" align="center">
+                <template #default="scope">
+                  <el-tag :type="scope.row.status === 'success' ? 'success' : 'danger'">
+                    {{ scope.row.status === 'success' ? '成功' : '失败' }}
+                  </el-tag>
+                </template>
+              </el-table-column>
+            </el-table>
+          </div>
+        </el-tab-pane>
+
         <!-- JSON处理 -->
         <el-tab-pane label="JSON处理" name="json">
           <el-form @submit.prevent="processJson" class="page-form">
@@ -225,6 +399,26 @@ export default {
       passwords: [],
       passwordLoading: false,
       
+      // 时间戳转换
+      timestampOperation: 'timestamp_to_datetime',
+      timestampType: 'seconds',
+      timestampInput: '',
+      timestampResults: [],
+      timestampLoading: false,
+      
+      // 颜色转换
+      colorOperation: 'hex_to_rgb',
+      colorInput: '',
+      colorResults: [],
+      colorLoading: false,
+      
+      // 进制转换
+      fromBase: 10,
+      toBase: 16,
+      baseInput: '',
+      baseResults: [],
+      baseLoading: false,
+      
       // JSON处理
       jsonOperation: 'json_format',
       jsonInput: '',
@@ -240,9 +434,33 @@ export default {
         url_encode: '请输入需要URL编码的文本，每行一个',
         url_decode: '请输入URL编码的字符串，每行一个',
         html_encode: '请输入需要HTML编码的文本，每行一个',
-        html_decode: '请输入HTML实体编码的字符串，每行一个'
+        html_decode: '请输入HTML实体编码的字符串，每行一个',
+        unicode_encode: '请输入需要Unicode编码的文本，每行一个\n示例：你好 → \\u4f60\\u597d',
+        unicode_decode: '请输入Unicode编码的字符串，每行一个\n示例：\\u4f60\\u597d → 你好',
+        hex_encode: '请输入需要十六进制编码的文本，每行一个\n示例：Hello → 48656c6c6f',
+        hex_decode: '请输入十六进制编码的字符串，每行一个\n示例：48656c6c6f → Hello',
+        char_to_ascii: '请输入需要转换为ASCII码的字符，每行一个\n示例：ABC → 65,66,67',
+        ascii_to_char: '请输入ASCII码（逗号分隔），每行一个\n示例：65,66,67 → ABC'
       }
       return placeholders[this.textOperation]
+    },
+    timestampPlaceholder() {
+      const placeholders = {
+        timestamp_to_datetime: '请输入时间戳，每行一个\n示例：1693574400 → 2023-09-01 16:00:00',
+        datetime_to_timestamp: '请输入日期时间，每行一个\n示例：2023-09-01 16:00:00 → 1693574400'
+      }
+      return placeholders[this.timestampOperation]
+    },
+    colorPlaceholder() {
+      const placeholders = {
+        hex_to_rgb: '请输入HEX颜色代码，每行一个\n示例：#FF5733 → rgb(255, 87, 51)',
+        rgb_to_hex: '请输入RGB颜色值，每行一个\n示例：rgb(255, 87, 51) → #FF5733'
+      }
+      return placeholders[this.colorOperation]
+    },
+    basePlaceholder() {
+      const baseNames = {2: '二进制', 8: '八进制', 10: '十进制', 16: '十六进制'}
+      return `请输入${baseNames[this.fromBase]}数值，每行一个\n将转换为${baseNames[this.toBase]}格式`
     },
     passwordTableData() {
       return this.passwords.map((password, index) => ({
@@ -358,6 +576,82 @@ export default {
       }
     },
     
+    // 时间戳转换
+    async convertTimestamp() {
+      if (!this.timestampInput.trim()) {
+        ElMessage.warning('请输入需要转换的时间戳或日期')
+        return
+      }
+
+      const texts = this.timestampInput.split('\n').filter(text => text.trim())
+      
+      this.timestampLoading = true
+      try {
+        const response = await convertEncoding({
+          texts,
+          operation: this.timestampOperation,
+          encodingType: 'timestamp',
+          options: { timestamp_type: this.timestampType }
+        })
+        this.timestampResults = response.data
+        ElMessage.success('时间戳转换完成')
+      } catch (error) {
+        ElMessage.error(error.response?.data?.error || '时间戳转换失败')
+      } finally {
+        this.timestampLoading = false
+      }
+    },
+    
+    // 颜色转换
+    async convertColor() {
+      if (!this.colorInput.trim()) {
+        ElMessage.warning('请输入需要转换的颜色代码')
+        return
+      }
+
+      const texts = this.colorInput.split('\n').filter(text => text.trim())
+      
+      this.colorLoading = true
+      try {
+        const response = await convertEncoding({
+          texts,
+          operation: this.colorOperation,
+          encodingType: 'color'
+        })
+        this.colorResults = response.data
+        ElMessage.success('颜色转换完成')
+      } catch (error) {
+        ElMessage.error(error.response?.data?.error || '颜色转换失败')
+      } finally {
+        this.colorLoading = false
+      }
+    },
+    
+    // 进制转换
+    async convertBase() {
+      if (!this.baseInput.trim()) {
+        ElMessage.warning('请输入需要转换的数值')
+        return
+      }
+
+      const numbers = this.baseInput.split('\n').filter(text => text.trim())
+      
+      this.baseLoading = true
+      try {
+        const response = await convertBase({
+          numbers,
+          fromBase: this.fromBase,
+          toBase: this.toBase
+        })
+        this.baseResults = response.data
+        ElMessage.success('进制转换完成')
+      } catch (error) {
+        ElMessage.error(error.response?.data?.error || '进制转换失败')
+      } finally {
+        this.baseLoading = false
+      }
+    },
+    
     // 清空输入
     clearTextInput() {
       this.textInput = ''
@@ -369,6 +663,18 @@ export default {
     },
     clearPasswordResult() {
       this.passwords = []
+    },
+    clearTimestampInput() {
+      this.timestampInput = ''
+      this.timestampResults = []
+    },
+    clearColorInput() {
+      this.colorInput = ''
+      this.colorResults = []
+    },
+    clearBaseInput() {
+      this.baseInput = ''
+      this.baseResults = []
     },
     clearJsonInput() {
       this.jsonInput = ''
@@ -388,11 +694,36 @@ export default {
       const result = this.passwords.join('\n')
       await this.copyToClipboard(result)
     },
+    async copyTimestampResult() {
+      const result = this.timestampResults.map(item => item.output).join('\n')
+      await this.copyToClipboard(result)
+    },
+    async copyColorResult() {
+      const result = this.colorResults.map(item => item.output).join('\n')
+      await this.copyToClipboard(result)
+    },
+    async copyBaseResult() {
+      const result = this.baseResults.map(item => item.output).join('\n')
+      await this.copyToClipboard(result)
+    },
     async copyJsonResult() {
       await this.copyToClipboard(this.jsonResult)
     },
     async copyPassword(password) {
       await this.copyToClipboard(password)
+    },
+    
+    // 获取颜色预览
+    getColorPreview(row) {
+      if (row.status !== 'success') return 'transparent'
+      
+      if (this.colorOperation === 'hex_to_rgb') {
+        // RGB格式转换为CSS可用格式
+        return row.output
+      } else {
+        // HEX格式
+        return row.output
+      }
     },
     
     // 复制到剪贴板
@@ -413,7 +744,7 @@ export default {
   margin-top: 20px;
 }
 
-.hash-value, .password-value {
+.hash-value, .password-value, .base-value {
   font-family: 'Courier New', monospace;
   font-size: 14px;
   background: #f5f5f5;

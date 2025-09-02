@@ -67,14 +67,21 @@ export const portScanStream = (host, ports, timeout = 3, maxThreads = 50, onMess
   const portsStr = Array.isArray(ports) ? ports.join(',') : ports
   const url = `/api/network/port-scan-stream?host=${encodeURIComponent(host)}&ports=${encodeURIComponent(portsStr)}&timeout=${timeout}&maxThreads=${maxThreads}`
   const eventSource = new EventSource(url)
+  let sessionId = null
 
   eventSource.onmessage = function(event) {
     try {
       const data = JSON.parse(event.data)
-      if (data.type === 'start') {
+      if (data.type === 'session') {
+        sessionId = data.session_id
+        eventSource.sessionId = sessionId // 将session_id附加到eventSource对象
+      } else if (data.type === 'start') {
         onMessage && onMessage(data)
       } else if (data.type === 'port') {
         onMessage && onMessage(data)
+      } else if (data.type === 'stopped') {
+        onError && onError(data.message)
+        eventSource.close()
       } else if (data.type === 'complete') {
         onComplete && onComplete(data)
         eventSource.close()
@@ -94,6 +101,15 @@ export const portScanStream = (host, ports, timeout = 3, maxThreads = 50, onMess
   }
 
   return eventSource
+}
+
+// 停止端口扫描
+export const stopPortScan = (sessionId) => {
+  return request({
+    url: '/network/stop-port-scan',
+    method: 'post',
+    data: { session_id: sessionId }
+  })
 }
 
 // 流式路由追踪
