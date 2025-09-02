@@ -3,7 +3,7 @@
 """
 from flask import Blueprint, request, jsonify
 from utils.dns_tools import query_dns_records
-from utils.network_tools import ping_host, scan_ports, traceroute, ping_stream, port_scan_stream, scan_sessions
+from utils.network_tools import ping_host, scan_ports, traceroute, ping_stream, port_scan_stream, scan_sessions, traceroute_stream
 from utils.logger import app_logger, api_logger
 
 def batch_ping(hosts, count=4, timeout=3):
