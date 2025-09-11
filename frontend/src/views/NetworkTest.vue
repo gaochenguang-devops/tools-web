@@ -263,6 +263,109 @@
             </div>
           </div>
         </el-tab-pane>
+
+        <!-- TCPing测试 -->
+        <el-tab-pane label="TCPing测试" name="tcping">
+          <div class="tab-content">
+            <el-form :model="tcpingForm" label-width="100px">
+              <el-form-item label="目标主机">
+                <el-input
+                  v-model="tcpingForm.host"
+                  placeholder="请输入IP地址或域名，支持IPv4、IPv6地址和域名，例如：8.8.8.8、2001:4860:4860::8888、baidu.com"
+                />
+              </el-form-item>
+              <el-form-item label="目标端口">
+                <el-input-number v-model="tcpingForm.port" :min="1" :max="65535" placeholder="请输入端口号" />
+              </el-form-item>
+              <el-form-item label="测试次数">
+                <el-input-number v-model="tcpingForm.count" :min="1" :max="10" />
+              </el-form-item>
+              <el-form-item label="超时时间">
+                <el-input-number v-model="tcpingForm.timeout" :min="1" :max="10" />
+                <span class="unit">秒</span>
+              </el-form-item>
+              <el-form-item>
+                <el-button type="primary" @click="startTcping" :loading="tcpingLoading">
+                  <el-icon><Connection /></el-icon>
+                  开始TCPing测试
+                </el-button>
+                <el-button @click="clearTcpingResults">清空结果</el-button>
+              </el-form-item>
+            </el-form>
+
+            <!-- TCPing结果 -->
+            <div v-if="tcpingResults.length > 0" class="results-section">
+              <h3>TCPing测试结果</h3>
+              <div v-for="result in tcpingResults" :key="`${result.host}:${result.port}`" class="tcping-result">
+                <el-card :class="['result-card', result.status]">
+                  <div class="result-header">
+                    <div class="host-info">
+                      <h4>{{ result.host }}:{{ result.port }}</h4>
+                      <el-tag v-if="result.host" :type="getIPType(result.host) === 'IPv6' ? 'warning' : getIPType(result.host) === 'IPv4' ? 'success' : 'info'" size="small">
+                        {{ getIPType(result.host) }}
+                      </el-tag>
+                    </div>
+                    <div class="status-info">
+                      <el-tag :type="result.success ? 'success' : 'danger'" size="large">
+                        {{ result.success ? '连接成功' : '连接失败' }}
+                      </el-tag>
+                    </div>
+                  </div>
+                  
+                  <div class="result-content">
+                    <div class="stats-grid">
+                      <div class="stat-item">
+                        <span class="label">成功次数:</span>
+                        <span class="value">{{ result.success_count }}/{{ result.total_count }}</span>
+                      </div>
+                      <div class="stat-item">
+                        <span class="label">成功率:</span>
+                        <span class="value">{{ result.success_rate }}%</span>
+                      </div>
+                      <div class="stat-item">
+                        <span class="label">平均响应时间:</span>
+                        <span class="value">{{ result.avg_time }}ms</span>
+                      </div>
+                      <div class="stat-item">
+                        <span class="label">最小响应时间:</span>
+                        <span class="value">{{ result.min_time }}ms</span>
+                      </div>
+                      <div class="stat-item">
+                        <span class="label">最大响应时间:</span>
+                        <span class="value">{{ result.max_time }}ms</span>
+                      </div>
+                    </div>
+
+                    <!-- 详细测试结果 -->
+                    <div v-if="result.details && result.details.length > 0" class="details-section">
+                      <h4>详细测试结果</h4>
+                      <el-table :data="result.details" size="small" stripe>
+                        <el-table-column prop="sequence" label="序号" width="80" />
+                        <el-table-column prop="status" label="状态" width="100">
+                          <template #default="scope">
+                            <el-tag :type="scope.row.success ? 'success' : 'danger'" size="small">
+                              {{ scope.row.success ? '成功' : '失败' }}
+                            </el-tag>
+                          </template>
+                        </el-table-column>
+                        <el-table-column prop="time" label="响应时间" width="120">
+                          <template #default="scope">
+                            {{ scope.row.success ? scope.row.time + 'ms' : '-' }}
+                          </template>
+                        </el-table-column>
+                        <el-table-column prop="error" label="错误信息" min-width="200">
+                          <template #default="scope">
+                            {{ scope.row.error || '-' }}
+                          </template>
+                        </el-table-column>
+                      </el-table>
+                    </div>
+                  </div>
+                </el-card>
+              </div>
+            </div>
+          </div>
+        </el-tab-pane>
       </el-tabs>
     </el-card>
   </div>
@@ -338,6 +441,17 @@ export default {
     const traceResult = ref(null)
     const traceProgress = ref(0)
     const traceEventSource = ref(null)
+    
+    // TCPing测试相关
+    const tcpingForm = reactive({
+      host: '',
+      port: 80,
+      count: 4,
+      timeout: 3
+    })
+    const tcpingLoading = ref(false)
+    const tcpingResults = ref([])
+    const tcpingEventSource = ref(null)
     
     // 常用端口列表
     const commonPorts = [21, 22, 23, 25, 53, 80, 110, 143, 443, 993, 995, 3389, 5432, 3306, 1433, 6379, 27017, 8080, 8443]
@@ -666,6 +780,101 @@ export default {
       }
     }
     
+    // TCPing测试
+    const startTcping = async () => {
+      if (!tcpingForm.host.trim()) {
+        ElMessage.warning('请输入目标主机')
+        return
+      }
+      
+      if (!tcpingForm.port || tcpingForm.port < 1 || tcpingForm.port > 65535) {
+        ElMessage.warning('请输入有效的端口号(1-65535)')
+        return
+      }
+      
+      tcpingLoading.value = true
+      tcpingResults.value = []
+      
+      try {
+        // 启动流式TCPing测试
+        const { tcpingStream } = await import('../api/network')
+        
+        const tcpingResult = {
+          host: tcpingForm.host,
+          port: tcpingForm.port,
+          status: 'running',
+          success: false,
+          success_count: 0,
+          total_count: 0,
+          success_rate: 0,
+          avg_time: 0,
+          min_time: 0,
+          max_time: 0,
+          details: []
+        }
+        
+        tcpingResults.value.push(tcpingResult)
+        const resultIndex = tcpingResults.value.length - 1
+        
+        tcpingEventSource.value = tcpingStream(
+          tcpingForm.host,
+          tcpingForm.port,
+          tcpingForm.count,
+          tcpingForm.timeout,
+          // onMessage
+          (data) => {
+            if (data.type === 'start') {
+              tcpingResults.value[resultIndex].status = 'running'
+            } else if (data.type === 'tcping') {
+              // 更新详细结果
+              tcpingResults.value[resultIndex].details.push({
+                sequence: data.sequence,
+                success: data.success,
+                time: data.time,
+                error: data.error
+              })
+            }
+          },
+          // onError
+          (error) => {
+            ElMessage.error(`TCPing测试失败: ${error}`)
+            tcpingResults.value[resultIndex].status = 'error'
+            tcpingLoading.value = false
+          },
+          // onComplete
+          (data) => {
+            // 更新最终统计结果
+            tcpingResults.value[resultIndex] = {
+              ...tcpingResults.value[resultIndex],
+              status: data.success ? 'success' : 'failed',
+              success: data.success,
+              success_count: data.success_count,
+              total_count: data.total_count,
+              success_rate: data.success_rate,
+              avg_time: data.avg_time,
+              min_time: data.min_time,
+              max_time: data.max_time
+            }
+            tcpingLoading.value = false
+            tcpingEventSource.value = null
+          }
+        )
+        
+      } catch (error) {
+        ElMessage.error(`TCPing测试失败: ${error.message}`)
+        tcpingLoading.value = false
+      }
+    }
+    
+    // 清空TCPing结果
+    const clearTcpingResults = () => {
+      tcpingResults.value = []
+      if (tcpingEventSource.value) {
+        tcpingEventSource.value.close()
+        tcpingEventSource.value = null
+      }
+    }
+    
     return {
       activeTab,
       pingForm,
@@ -678,13 +887,18 @@ export default {
       traceLoading,
       traceResult,
       traceProgress,
+      tcpingForm,
+      tcpingLoading,
+      tcpingResults,
       startPing,
       startPortScan,
       startTraceroute,
+      startTcping,
       stopTraceroute,
       clearPingResults,
       clearPortResults,
       clearTraceResults,
+      clearTcpingResults,
       stopPortScan,
       getPortRangeCount,
       filteredPortResults,

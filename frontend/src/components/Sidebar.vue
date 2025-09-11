@@ -29,6 +29,10 @@
               <el-icon><Monitor /></el-icon>
               <span>网段计算</span>
             </router-link>
+            <router-link to="/subnet-division" class="menu-item">
+              <el-icon><Operation /></el-icon>
+              <span>子网划分</span>
+            </router-link>
             <router-link to="/ip-summary" class="menu-item">
               <el-icon><Collection /></el-icon>
               <span>IP汇总</span>
@@ -40,6 +44,10 @@
             <router-link to="/ip-location" class="menu-item">
               <el-icon><Location /></el-icon>
               <span>IP归属地</span>
+            </router-link>
+            <router-link to="/ip-contains" class="menu-item">
+              <el-icon><Search /></el-icon>
+              <span>IP包含计算器</span>
             </router-link>
           </div>
         </div>
@@ -95,7 +103,7 @@
 </template>
 
 <script setup>
-import { Monitor, Collection, Switch, Operation, Location, Connection, Key } from '@element-plus/icons-vue'
+import { Monitor, Collection, Switch, Operation, Location, Connection, Key, Search } from '@element-plus/icons-vue'
 </script>
 
 <style scoped>

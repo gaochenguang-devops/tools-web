@@ -27,6 +27,15 @@ export const networkTest = {
       data
     })
   },
+
+  // TCPing测试
+  tcping(data) {
+    return request({
+      url: '/network/tcping',
+      method: 'post',
+      data
+    })
+  },
 }
 
 // 流式Ping测试
@@ -123,6 +132,39 @@ export const tracerouteStream = (host, maxHops = 30, timeout = 5, onMessage, onE
       if (data.type === 'start') {
         onMessage && onMessage(data)
       } else if (data.type === 'hop') {
+        onMessage && onMessage(data)
+      } else if (data.type === 'complete') {
+        onComplete && onComplete(data)
+        eventSource.close()
+      } else if (data.type === 'error') {
+        onError && onError(data.message)
+        eventSource.close()
+      }
+    } catch (e) {
+      onError && onError('解析响应数据失败')
+      eventSource.close()
+    }
+  }
+
+  eventSource.onerror = function(event) {
+    onError && onError('连接失败')
+    eventSource.close()
+  }
+
+  return eventSource
+}
+
+// 流式TCPing测试
+export const tcpingStream = (host, port, count = 4, timeout = 3, onMessage, onError, onComplete) => {
+  const url = `/api/network/tcping-stream?host=${encodeURIComponent(host)}&port=${port}&count=${count}&timeout=${timeout}`
+  const eventSource = new EventSource(url)
+
+  eventSource.onmessage = function(event) {
+    try {
+      const data = JSON.parse(event.data)
+      if (data.type === 'start') {
+        onMessage && onMessage(data)
+      } else if (data.type === 'tcping') {
         onMessage && onMessage(data)
       } else if (data.type === 'complete') {
         onComplete && onComplete(data)

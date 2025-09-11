@@ -3,7 +3,7 @@
 """
 from flask import Blueprint, request, jsonify
 from utils.dns_tools import query_dns_records
-from utils.network_tools import ping_host, scan_ports, traceroute, ping_stream, port_scan_stream, scan_sessions, traceroute_stream
+from utils.network_tools import ping_host, scan_ports, traceroute, ping_stream, port_scan_stream, scan_sessions, traceroute_stream, tcping, tcping_stream
 from utils.logger import app_logger, api_logger
 
 def batch_ping(hosts, count=4, timeout=3):
@@ -287,6 +287,91 @@ def trace_route_stream():
         
     except Exception as e:
         app_logger.error(f"Traceroute stream setup failed", exc_info=True)
+        return jsonify({'error': str(e)}), 400
+
+
+@network_bp.route('/network/tcping', methods=['POST'])
+def tcping_test():
+    try:
+        data = request.json
+        host = data.get('host')
+        port = data.get('port')
+        count = data.get('count', 4)
+        timeout = data.get('timeout', 3)
+        
+        if not host:
+            api_logger.warning("Empty host for tcping test")
+            return jsonify({'error': '主机不能为空'}), 400
+            
+        if not port:
+            api_logger.warning(f"Empty port for tcping test - Host: {host}")
+            return jsonify({'error': '端口不能为空'}), 400
+            
+        try:
+            port = int(port)
+            if port < 1 or port > 65535:
+                raise ValueError("端口范围错误")
+        except ValueError:
+            api_logger.warning(f"Invalid port for tcping test - Host: {host}, Port: {port}")
+            return jsonify({'error': '端口必须是1-65535之间的数字'}), 400
+            
+        result = tcping(host, port, count, timeout)
+        api_logger.info(f"TCPing test successful - Host: {host}, Port: {port}")
+        return jsonify({'data': result})
+        
+    except Exception as e:
+        app_logger.error(f"TCPing test failed - Host: {host}, Port: {port}", exc_info=True)
+        return jsonify({'error': str(e)}), 400
+
+
+@network_bp.route('/network/tcping-stream', methods=['GET'])
+def tcping_stream_api():
+    try:
+        host = request.args.get('host')
+        port = request.args.get('port')
+        count = int(request.args.get('count', 4))
+        timeout = int(request.args.get('timeout', 3))
+        
+        if not host:
+            api_logger.warning("Empty host for tcping stream")
+            return jsonify({'error': '主机不能为空'}), 400
+            
+        if not port:
+            api_logger.warning(f"Empty port for tcping stream - Host: {host}")
+            return jsonify({'error': '端口不能为空'}), 400
+            
+        try:
+            port = int(port)
+            if port < 1 or port > 65535:
+                raise ValueError("端口范围错误")
+        except ValueError:
+            api_logger.warning(f"Invalid port for tcping stream - Host: {host}, Port: {port}")
+            return jsonify({'error': '端口必须是1-65535之间的数字'}), 400
+        
+        def generate():
+            try:
+                for chunk in tcping_stream(host, port, count, timeout):
+                    yield chunk
+                api_logger.info(f"TCPing stream successful - Host: {host}, Port: {port}")
+            except Exception as e:
+                app_logger.error(f"TCPing stream failed - Host: {host}, Port: {port}", exc_info=True)
+                import json
+                yield f"data: {json.dumps({'type': 'error', 'message': str(e)})}\n\n"
+        
+        from flask import current_app
+        return current_app.response_class(
+            generate(),
+            mimetype='text/event-stream',
+            headers={
+                'Cache-Control': 'no-cache',
+                'Connection': 'keep-alive',
+                'Access-Control-Allow-Origin': '*',
+                'Access-Control-Allow-Headers': 'Cache-Control'
+            }
+        )
+        
+    except Exception as e:
+        app_logger.error(f"TCPing stream setup failed", exc_info=True)
         return jsonify({'error': str(e)}), 400
 
 

@@ -1,10 +1,11 @@
 import subprocess
-import socket
 import platform
+import json
 import time
-import ipaddress
 import re
-from typing import List, Dict, Any
+import ipaddress
+import socket
+from typing import Dict, List, Any, Optional, Generator
 import concurrent.futures
 import threading
 import uuid
@@ -751,10 +752,9 @@ def traceroute(host: str, max_hops: int = 30) -> Dict[str, Any]:
             
     except subprocess.TimeoutExpired:
         return {
-            'host': host,
-            'status': 'timeout',
-            'message': 'traceroute执行超时',
-            'hops': []
+            'success': False,
+            'message': 'traceroute命令执行失败',
+            'error': str(e)
         }
     except Exception as e:
         return {
@@ -912,3 +912,162 @@ def batch_ping(hosts: List[str], count: int = 4, timeout: int = 3, max_threads: 
                 })
     
     return results
+
+
+def tcping(host: str, port: int, count: int = 4, timeout: int = 3) -> Dict[str, Any]:
+    """
+    TCP端口连通性测试
+    
+    Args:
+        host: 目标主机
+        port: 目标端口
+        count: 测试次数
+        timeout: 超时时间(秒)
+    
+    Returns:
+        测试结果字典
+    """
+    import socket
+    import time
+    
+    results = {
+        'host': host,
+        'port': port,
+        'success': False,
+        'success_count': 0,
+        'total_count': count,
+        'success_rate': 0,
+        'avg_time': 0,
+        'min_time': 0,
+        'max_time': 0,
+        'details': []
+    }
+    
+    times = []
+    success_count = 0
+    
+    try:
+        for i in range(count):
+            start_time = time.time()
+            sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            sock.settimeout(timeout)
+            
+            try:
+                result = sock.connect_ex((host, port))
+                end_time = time.time()
+                response_time = round((end_time - start_time) * 1000, 2)
+                
+                if result == 0:
+                    success_count += 1
+                    times.append(response_time)
+                    results['details'].append({
+                        'sequence': i + 1,
+                        'success': True,
+                        'time': response_time,
+                        'error': None
+                    })
+                else:
+                    results['details'].append({
+                        'sequence': i + 1,
+                        'success': False,
+                        'time': 0,
+                        'error': f'连接失败 (错误代码: {result})'
+                    })
+                    
+            except socket.timeout:
+                results['details'].append({
+                    'sequence': i + 1,
+                    'success': False,
+                    'time': 0,
+                    'error': '连接超时'
+                })
+            except Exception as e:
+                results['details'].append({
+                    'sequence': i + 1,
+                    'success': False,
+                    'time': 0,
+                    'error': str(e)
+                })
+            finally:
+                sock.close()
+                
+        # 计算统计信息
+        results['success_count'] = success_count
+        results['success_rate'] = round((success_count / count) * 100, 1)
+        results['success'] = success_count > 0
+        
+        if times:
+            results['avg_time'] = round(sum(times) / len(times), 2)
+            results['min_time'] = round(min(times), 2)
+            results['max_time'] = round(max(times), 2)
+            
+    except Exception as e:
+        results['details'].append({
+            'sequence': 1,
+            'success': False,
+            'time': 0,
+            'error': f'测试失败: {str(e)}'
+        })
+    
+    return results
+
+
+def tcping_stream(host: str, port: int, count: int = 4, timeout: int = 3):
+    """
+    流式TCP端口连通性测试
+    
+    Args:
+        host: 目标主机
+        port: 目标端口
+        count: 测试次数
+        timeout: 超时时间(秒)
+    
+    Yields:
+        实时测试结果
+    """
+    import socket
+    import time
+    import json
+    
+    # 发送开始信号
+    yield f"data: {json.dumps({'type': 'start', 'host': host, 'port': port, 'count': count})}\n\n"
+    
+    times = []
+    success_count = 0
+    
+    try:
+        for i in range(count):
+            start_time = time.time()
+            sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            sock.settimeout(timeout)
+            
+            try:
+                result = sock.connect_ex((host, port))
+                end_time = time.time()
+                response_time = round((end_time - start_time) * 1000, 2)
+                
+                if result == 0:
+                    success_count += 1
+                    times.append(response_time)
+                    yield f"data: {json.dumps({'type': 'tcping', 'sequence': i + 1, 'success': True, 'time': response_time, 'error': None})}\n\n"
+                else:
+                    yield f"data: {json.dumps({'type': 'tcping', 'sequence': i + 1, 'success': False, 'time': 0, 'error': f'连接失败 (错误代码: {result})'})}\n\n"
+                    
+            except socket.timeout:
+                yield f"data: {json.dumps({'type': 'tcping', 'sequence': i + 1, 'success': False, 'time': 0, 'error': '连接超时'})}\n\n"
+            except Exception as e:
+                yield f"data: {json.dumps({'type': 'tcping', 'sequence': i + 1, 'success': False, 'time': 0, 'error': str(e)})}\n\n"
+            finally:
+                sock.close()
+                
+        # 计算最终统计信息
+        success_rate = round((success_count / count) * 100, 1)
+        avg_time = round(sum(times) / len(times), 2) if times else 0
+        min_time = round(min(times), 2) if times else 0
+        max_time = round(max(times), 2) if times else 0
+        
+        # 发送完成信号
+        yield f"data: {json.dumps({'type': 'complete', 'success': success_count > 0, 'success_count': success_count, 'total_count': count, 'success_rate': success_rate, 'avg_time': avg_time, 'min_time': min_time, 'max_time': max_time})}\n\n"
+        
+    except Exception as e:
+        yield f"data: {json.dumps({'type': 'error', 'message': f'TCPing测试失败: {str(e)}'})}\n\n"

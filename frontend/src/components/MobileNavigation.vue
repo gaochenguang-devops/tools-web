@@ -9,6 +9,13 @@
         </div>
       </router-link>
       
+      <router-link to="/subnet-division" class="nav-item" custom v-slot="{ navigate, isActive }">
+        <div class="nav-item" :class="{ active: isActive }" @click="navigate">
+          <el-icon><Operation /></el-icon>
+          <span>子网划分</span>
+        </div>
+      </router-link>
+      
       <router-link to="/ip-summary" class="nav-item" custom v-slot="{ navigate, isActive }">
         <div class="nav-item" :class="{ active: isActive }" @click="navigate">
           <el-icon><Collection /></el-icon>
@@ -30,6 +37,13 @@
         </div>
       </router-link>
       
+      <router-link to="/loan-calc" class="nav-item" custom v-slot="{ navigate, isActive }">
+        <div class="nav-item" :class="{ active: isActive }" @click="navigate">
+          <el-icon><Money /></el-icon>
+          <span>房贷计算</span>
+        </div>
+      </router-link>
+      
       <router-link to="/encoding-tools" class="nav-item" custom v-slot="{ navigate, isActive }">
         <div class="nav-item" :class="{ active: isActive }" @click="navigate">
           <el-icon><Key /></el-icon>
@@ -41,7 +55,7 @@
 </template>
 
 <script setup>
-import { Monitor, Collection, Connection, Key } from '@element-plus/icons-vue'
+import { Monitor, Collection, Connection, Key, Money, Operation } from '@element-plus/icons-vue'
 </script>
 
 <style scoped>

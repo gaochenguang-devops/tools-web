@@ -62,4 +62,40 @@ export function getCurrentIpLocation() {
     url: '/ip/current-location',
     method: 'get'
   })
+}
+
+// IP包含检查
+export function checkIpContains(data) {
+  return request({
+    url: '/ip/contains',
+    method: 'post',
+    data
+  })
+}
+
+// 网段包含检查
+export function checkNetworkContains(data) {
+  return request({
+    url: '/network/contains',
+    method: 'post',
+    data
+  })
+}
+
+// IP批量比较
+export function batchCompareIp(data) {
+  return request({
+    url: '/ip/batch-compare',
+    method: 'post',
+    data
+  })
+}
+
+// 网段批量比较
+export function batchCompareNetwork(data) {
+  return request({
+    url: '/network/batch-compare',
+    method: 'post',
+    data
+  })
 } 
