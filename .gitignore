@@ -50,3 +50,5 @@ backend/logs/
 *.log
 *.log.* 
 .venv
+
+frontend/ssl
