@@ -1,63 +1,62 @@
 import os
 import logging
 from logging.handlers import TimedRotatingFileHandler
-from datetime import datetime
 
 # 创建日志目录
 LOG_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'logs')
 if not os.path.exists(LOG_DIR):
     os.makedirs(LOG_DIR)
 
-def setup_logger(name):
-    logger = logging.getLogger(name)
-    logger.setLevel(logging.INFO)
+# 统一的日志文件路径
+LOG_FILE = os.path.join(LOG_DIR, 'app.log')
 
+def setup_unified_logger():
+    """配置统一的日志系统 - 所有日志记录在一个文件中"""
+    
+    # 获取根日志记录器
+    logger = logging.getLogger('nettools')
+    logger.setLevel(logging.DEBUG)
+    
+    # 避免重复添加处理器
+    if logger.handlers:
+        return logger
+    
+    # 统一的日志格式
+    log_format = logging.Formatter(
+        '[%(asctime)s] %(levelname)-8s [%(name)s] - %(message)s',
+        datefmt='%Y-%m-%d %H:%M:%S'
+    )
+    
     # 控制台处理器
     console_handler = logging.StreamHandler()
     console_handler.setLevel(logging.INFO)
-    console_format = logging.Formatter(
-        '%(asctime)s - %(levelname)s - %(message)s',
-        datefmt='%Y-%m-%d %H:%M:%S'
-    )
-    console_handler.setFormatter(console_format)
+    console_handler.setFormatter(log_format)
     logger.addHandler(console_handler)
-
-    # 文件处理器 - 按天切割
+    
+    # 文件处理器 - 按天切割，保留30天
     file_handler = TimedRotatingFileHandler(
-        filename=os.path.join(LOG_DIR, f'{name}.log'),
+        filename=LOG_FILE,
         when='midnight',
         interval=1,
         backupCount=30,
         encoding='utf-8'
     )
-    file_handler.setLevel(logging.INFO)
-    file_format = logging.Formatter(
-        '[%(asctime)s] %(levelname)s [%(name)s:%(lineno)d] - %(message)s',
-        datefmt='%Y-%m-%d %H:%M:%S'
-    )
-    file_handler.setFormatter(file_format)
+    file_handler.setLevel(logging.DEBUG)
+    file_handler.setFormatter(log_format)
     logger.addHandler(file_handler)
-
-    # 错误日志单独记录
-    error_handler = TimedRotatingFileHandler(
-        filename=os.path.join(LOG_DIR, f'{name}_error.log'),
-        when='midnight',
-        interval=1,
-        backupCount=30,
-        encoding='utf-8'
-    )
-    error_handler.setLevel(logging.ERROR)
-    error_format = logging.Formatter(
-        '[%(asctime)s] %(levelname)s [%(name)s:%(lineno)d] - %(message)s\n'
-        'Exception:\n%(exc_info)s',
-        datefmt='%Y-%m-%d %H:%M:%S'
-    )
-    error_handler.setFormatter(error_format)
-    logger.addHandler(error_handler)
-
+    
     return logger
 
-# 创建应用日志记录器
-app_logger = setup_logger('app')
-# 创建API日志记录器
-api_logger = setup_logger('api') 
+def get_logger(name):
+    """获取指定名称的日志记录器"""
+    # 确保主logger已初始化
+    setup_unified_logger()
+    # 返回子logger
+    return logging.getLogger(f'nettools.{name}')
+
+# 创建各模块的日志记录器
+app_logger = get_logger('app')
+api_logger = get_logger('api')
+ip_logger = get_logger('ip')
+network_logger = get_logger('network')
+encoding_logger = get_logger('encoding')

@@ -202,6 +202,25 @@ tools-web/
   - 包含完整贷款参数和还款明细
   - 支持千分位格式化显示
 
+### 📊 管理后台
+- **数据统计分析**
+  - 查询历史记录管理
+  - API调用统计分析
+  - 热门查询排行榜
+  - 用户活跃度统计
+  - 成功率和响应时间分析
+
+- **系统诊断**
+  - 数据库连接状态检查
+  - 数据库表完整性验证
+  - 配置信息查看
+  - 错误日志查询
+
+- **安全机制**
+  - 密码保护的隐藏路由
+  - 管理员权限验证
+  - 环境变量配置支持
+
 ## 技术栈
 
 ### 前端
@@ -214,10 +233,12 @@ tools-web/
 - **Composables** - Vue 3组合式函数（useLoanCalculator）
 
 ### 后端
-- **Python 3.8+** - 编程语言
-- **Flask** - 轻量级Web框架
+- **Python 3.11** - 编程语言
+- **Flask 3.0** - 轻量级Web框架
 - **Flask Blueprints** - 模块化路由管理
-- **Flask-CORS** - 跨域资源共享
+- **Flask-CORS 4.0** - 跨域资源共享
+- **Flask-SQLAlchemy 3.1** - ORM数据库支持
+- **SQLAlchemy 2.0** - 数据库工具
 - **ipaddress** - IP地址处理
 - **dnspython** - DNS查询库
 - **requests** - HTTP请求库
@@ -254,12 +275,15 @@ tools-web/
 
 ### 后端依赖
 ```
-flask==3.0.0
-flask-cors==4.0.0
+Flask==3.0.0
+Flask-Cors==4.0.0
+Flask-SQLAlchemy==3.1.1
+SQLAlchemy==2.0.23
 ipaddress==1.0.23
 requests==2.31.0
 dnspython==2.4.2
-werkzeug==3.0.1
+Werkzeug==3.1.3
+blinker==1.9.0
 ```
 
 ## 部署要求
@@ -324,24 +348,50 @@ git clone https://github.com/gao1021968831/tools-web.git
 cd tools-web
 ```
 
-2. 构建并启动服务
+2. 配置环境（可选）
 ```bash
-docker-compose up -d
+# 创建数据目录
+mkdir -p backend/data backend/logs
+
+# 配置管理员密码（可选）
+cp backend/.env.example backend/.env
+# 编辑 .env 文件设置 ADMIN_PASSWORD
 ```
 
-3. 访问应用
-- 开发环境：http://localhost:80 或 https://localhost:443
-- 生产环境：https://localhost:443（仅HTTPS）
-- 支持IPv4/IPv6双栈访问
-- 健康检查：http://localhost:5000/api/health
+3. 构建并启动服务
+```bash
+# 生产环境（仅HTTPS 443端口）
+docker-compose up -d
 
-4. 停止服务
+# 开发环境（支持热重载）
+docker-compose -f docker-compose.dev.yml up -d
+```
+
+4. 访问应用
+- 前端：https://localhost:443
+- 后端API：http://localhost:5000
+- 健康检查：http://localhost:5000/api/health
+- 系统诊断：https://localhost/api/stats/admin/diagnose
+- 管理后台：https://localhost/admin-stats-dashboard
+
+5. 查看日志
+```bash
+# 后端日志
+docker-compose logs -f backend
+
+# 前端日志
+docker-compose logs -f frontend
+
+# 应用日志文件
+ls backend/logs/
+```
+
+6. 停止服务
 ```bash
 docker-compose down
 ```
 
 ### 方式三：生产环境部署
-
 1. 构建前端
 ```bash
 cd frontend
@@ -361,6 +411,50 @@ mkdir -p frontend/ssl
 ```bash
 docker-compose -f docker-compose.prod.yml up -d
 ```
+
+## 环境变量配置
+
+### 后端环境变量
+
+创建 `backend/.env` 文件：
+
+```bash
+# Flask配置
+FLASK_ENV=production
+FLASK_DEBUG=0
+FLASK_HOST=0.0.0.0
+FLASK_PORT=5000
+
+# 管理员密码（生产环境务必修改）
+ADMIN_PASSWORD=your_secure_password
+
+# 数据库配置
+DATABASE_URL=sqlite:////app/data/nettools.db
+ENABLE_QUERY_HISTORY=true
+
+# CORS配置
+CORS_ORIGINS=*
+
+# 功能限制
+MAX_PORT_SCAN=200
+MAX_SUBNETS_TOTAL=1000000
+MAX_NETWORKS_BATCH=50
+MAX_IPS_BATCH=100
+MAX_PASSWORD_COUNT=100
+MAX_PING_COUNT=100
+MAX_TRACEROUTE_HOPS=30
+```
+
+### 配置说明
+
+| 变量名 | 默认值 | 说明 |
+|--------|--------|------|
+| `FLASK_ENV` | production | 运行环境（development/production/testing） |
+| `ADMIN_PASSWORD` | admin123 | 管理后台密码 ⚠️ 生产环境必改 |
+| `ENABLE_QUERY_HISTORY` | true | 是否启用查询历史记录功能 |
+| `DATABASE_URL` | sqlite:////app/data/nettools.db | 数据库连接字符串 |
+| `MAX_PORT_SCAN` | 200 | 单次端口扫描最大数量 |
+| `MAX_SUBNETS_TOTAL` | 1000000 | 子网划分最大数量 |
 
 ## Docker部署详细说明
 
@@ -397,18 +491,21 @@ tools-web/
 
 ### Docker配置说明
 
-**docker-compose.yml** - 开发/测试环境
+**docker-compose.yml** - 生产环境（推荐）
 - 后端服务：Flask应用，端口5000
-- 前端服务：Nginx + Vue.js，端口80/443
+- 前端服务：Nginx + Vue.js，仅HTTPS 443端口
 - 网络：支持IPv4/IPv6双栈
-- 卷挂载：日志持久化、SSL证书
-
-**docker-compose.prod.yml** - 生产环境
-- 增加健康检查（前后端）
+- 卷挂载：日志、数据库、SSL证书持久化
+- 健康检查：自动检测服务状态
+- 资源限制：CPU和内存配额
 - 重启策略：unless-stopped
-- 时间同步：挂载系统时间
-- 只读挂载：SSL证书目录
-- HTTPS专用：仅443端口
+- 数据持久化：backend/data、backend/logs
+
+**docker-compose.dev.yml** - 开发环境
+- 增加热重载支持
+- 前端Vite开发服务器（5173端口）
+- 代码目录挂载
+- 实时代码更新
 
 ### 网络配置
 ```yaml
@@ -452,8 +549,8 @@ docker-compose up -d --build
 docker-compose ps
 
 # 查看日志
-docker-compose logs -f backend
-docker-compose logs -f frontend
+docker-compose logs backend
+docker-compose logs frontend
 
 # 停止服务
 docker-compose down
@@ -475,32 +572,136 @@ docker stats
 docker system prune -f
 ```
 
-### 环境变量配置
+### 数据持久化
 
-**后端环境变量**
-- `FLASK_ENV`: 运行环境（development/production）
-- `FLASK_DEBUG`: 调试模式（0/1）
+**数据库文件**
+```bash
+# 数据库位置
+backend/data/nettools.db
 
-**前端环境变量**
-- 通过nginx配置文件控制
-- API代理到后端服务
+# 自动创建表
+# 容器启动时通过 entrypoint.sh 自动初始化
+```
+
+**日志文件**
+```bash
+backend/logs/
+├── app.log              # 应用日志
+├── api.log              # API访问日志
+├── app_error.log        # 应用错误日志
+└── api_error.log        # API错误日志
+```
+
+**备份数据**
+```bash
+# 备份数据库
+cp backend/data/nettools.db backup/nettools-$(date +%Y%m%d).db
+
+# 恢复数据库
+cp backup/nettools-20250111.db backend/data/nettools.db
+docker-compose restart backend
+```
 
 ### 故障排除
 
 **常见问题**
-1. **端口冲突**：修改docker-compose.yml中的端口映射
-2. **IPv6不支持**：删除网络配置中的IPv6部分
-3. **SSL证书问题**：检查ssl目录权限和证书格式
-4. **API连接失败**：确认后端服务正常启动
+
+1. **端口冲突**
+```bash
+# 查看端口占用
+netstat -ano | findstr :443
+netstat -ano | findstr :5000
+
+# 修改docker-compose.yml端口映射
+ports:
+  - "8443:443"  # 改用8443端口
+```
+
+2. **数据库未初始化**
+```bash
+# 手动初始化数据库
+docker-compose exec backend python << 'EOF'
+from app import app
+from models import db
+with app.app_context():
+    db.create_all()
+    print("✓ Database initialized")
+EOF
+```
+
+3. **管理后台无法访问**
+```bash
+# 检查管理员密码配置
+docker-compose exec backend cat /app/config.py | grep ADMIN_PASSWORD
+
+# 测试密码验证
+curl -X POST http://localhost:5000/api/stats/admin/verify \
+  -H "Content-Type: application/json" \
+  -d '{"password":"your_password"}'
+```
+
+4. **健康检查失败**
+```bash
+# 查看健康状态
+docker-compose ps
+
+# 手动测试健康检查
+curl http://localhost:5000/api/health
+curl -k https://localhost:443/
+```
+
+5. **CORS错误**
+```bash
+# 检查CORS配置
+docker-compose exec backend env | grep CORS
+
+# 检查Nginx配置
+docker-compose exec frontend cat /etc/nginx/conf.d/default.conf
+```
+
+6. **容器无法启动**
+```bash
+# 查看详细错误
+docker-compose logs backend
+
+# 进入容器调试
+docker-compose run --rm backend bash
+```
+
+**诊断工具**
+```bash
+# 系统诊断接口
+curl https://localhost/api/stats/admin/diagnose
+
+# 预期响应
+{
+  "code": 0,
+  "data": {
+    "database": {"connection": "OK"},
+    "tables": {
+      "query_history": true,
+      "api_statistics": true
+    },
+    "errors": []
+  }
+}
+```
 
 **日志查看**
 ```bash
 # 应用日志
 docker-compose logs backend
-# Nginx日志
 docker-compose logs frontend
-# 系统日志
-docker logs flask-backend
+
+# 实时日志
+docker-compose logs -f backend
+
+# 错误日志
+docker-compose logs backend | grep -i error
+
+# 应用日志文件
+tail -f backend/logs/app.log
+tail -f backend/logs/api.log
 ```
 
 ## 使用说明
@@ -602,6 +803,30 @@ docker logs flask-backend
 
 ## 版本历史
 
+### v3.5.0 (2025-01-11)
+- 📊 **新增管理后台和统计功能**
+- ✨ 查询历史记录管理系统
+- ✨ API调用统计和分析
+- ✨ 热门查询排行榜
+- ✨ 用户活跃度统计
+- 🔐 密码保护的隐藏管理路由
+- 🗄️ SQLAlchemy数据库支持
+- 📈 实时数据统计和可视化
+- 🛠️ 系统诊断接口
+- ⚙️ 环境变量配置系统
+- 🚀 Docker部署优化（健康检查、数据持久化）
+- 🔧 CORS配置优化
+- 📝 容错处理增强
+- 🐛 修复 ERR_CONNECTION_RESET 问题
+
+### v3.4.0 (2025-01-10)
+- ⚙️ **配置管理系统优化**
+- ✨ 集中化配置管理（config.py）
+- 🔐 环境变量支持
+- 📊 多环境配置（development/production/testing）
+- 🛡️ 功能限制配置化
+- 📝 详细配置文档
+
 ### v3.3.0 (2025-09-11)
 - 🔧 **子网划分功能重构和优化**
 - ✨ 子网划分独立页面：从NetworkCalc.vue分离为SubnetDivision.vue
@@ -625,62 +850,12 @@ docker logs flask-backend
 - ⚡️ 性能优化：composable模式重构计算逻辑
 
 ### v3.1.0 (2025-09-01)
-- 🎨 **前端架构优化**
-- 📦 组件模块化：拆分App.vue为Sidebar、MobileNavigation组件
-- 🗑️ 代码精简：移除About对话框，删除冗余样式代码
-- 📱 响应式优化：移动端自动隐藏侧边栏，显示底部导航
-- 🔧 路由修复：统一导航链接与路由配置
-- 🏥 健康检查：新增/api/health端点支持Docker健康监控
-- ⚡️ 性能提升：App.vue从1115行精简到162行（85%减少）
-- 🎯 用户体验：现代化UI设计，流畅交互动画
-
-### v3.0.0 (2025-01-01)
-- 🚀 **重大重构：模块化架构升级**
-- 🏗️ 后端完全重构为模块化架构（Flask Blueprints）
-- 📦 路由模块化：ip_routes、network_routes、encoding_routes
-- 🔧 新增中间件系统：统一请求处理、日志记录、错误处理
-- 🧪 完整测试套件：单元测试、集成测试、API测试（100%通过）
-- 📝 详细文档：重构总结、测试报告、部署指南
-- ⚡️ 性能优化：代码从577行精简到32行主应用
-- 🛡️ 增强稳定性：全面的错误处理和日志记录
-- 🔍 新增编码工具：完整的编码转换工具集
-
-### v2.0.0 (2024-09-01)
-- 🚀 **重大更新：实时网络诊断功能**
-- ✨ 新增网络连通性测试模块
-- ✨ 实现实时流式路由追踪（SSE技术）
-- ✨ 新增Ping测试功能（单个/批量）
-- ✨ 新增端口扫描功能（多线程并发）
-- 🎨 添加动态进度条和停止控制
-- ⚡️ 大幅提升用户体验（从60秒等待到实时反馈）
-- 🔧 完善日志系统（应用日志、API日志、错误日志）
-- 📱 优化移动端网络测试界面
-
-### v1.4.0 (2024-03-xx)
-- ✨ 新增房贷计算器功能
-- ✨ 支持等额本息和等额本金计算
-- 🎨 优化整体UI设计
-- 🐛 修复DNS查询问题
-
-### v1.3.0 (2024-03-xx)
 - ✨ 新增IP归属地查询功能
 - ✨ 新增DNS记录查询功能
 - 🎨 优化子网划分界面
 - 🐛 修复子网计算问题
 
-### v1.2.0 (2024-03-xx)
-- ✨ 新增子网划分功能
-- 🎨 优化表格显示
-- ⚡️ 改进计算性能
-- 📱 完善移动端适配
-
-### v1.1.0 (2024-03-xx)
-- ✨ 新增IP格式转换功能
-- 🎨 优化移动端适配
-- 🐛 修复已知问题
-- ⚡️ 性能优化
-
-### v1.0.0 (2024-03-xx)
+### v3.0.0 (2025-01-01)
 - 🎉 首次发布
 - ✨ 实现网段计算功能
 - ✨ 实现IP汇总功能
@@ -748,6 +923,8 @@ docker logs flask-backend
 - **组件化设计**：可复用的Vue组件，清晰的代码结构
 - **响应式布局**：完美适配桌面端和移动端
 - **实时数据流**：Server-Sent Events技术实现流式处理
+- **数据持久化**：SQLAlchemy ORM + SQLite数据库
+- **统计分析**：完整的查询历史和数据统计系统
 
 ### 🔧 开发体验
 - **热重载开发**：Vite构建工具，秒级热更新
@@ -812,6 +989,15 @@ GET /api/health
 - `POST /api/encoding/password` - 密码生成
 - `POST /api/encoding/base-convert` - 进制转换
 - `GET /api/encoding/info` - 编码工具信息
+
+### 统计管理接口
+- `POST /api/stats/admin/verify` - 管理员密码验证
+- `GET /api/stats/admin/diagnose` - 系统诊断
+- `GET /api/stats/summary` - 总体概况
+- `GET /api/stats/statistics` - 统计数据
+- `GET /api/stats/history` - 查询历史
+- `GET /api/stats/popular` - 热门查询
+- `POST /api/stats/clean` - 清理旧记录
 
 ## 日志说明
 

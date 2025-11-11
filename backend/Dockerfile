@@ -13,6 +13,7 @@ RUN sed -i 's/deb.debian.org/mirrors.aliyun.com/g' /etc/apt/sources.list.d/debia
     traceroute \
     dnsutils \
     net-tools \
+    curl \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 
@@ -29,16 +30,15 @@ RUN pip install --no-cache-dir -r requirements.txt
 # 复制应用代码
 COPY . .
 
-# 创建日志目录
-RUN mkdir -p logs
+# 创建日志和数据目录
+RUN mkdir -p logs data
 
-# 设置环境变量
-ENV FLASK_APP=app.py
-ENV FLASK_ENV=production
-ENV PYTHONPATH=/app
+# 复制并设置启动脚本权限
+COPY entrypoint.sh /app/entrypoint.sh
+RUN chmod +x /app/entrypoint.sh
 
 # 暴露端口
 EXPOSE 5000
 
-# 启动命令
-CMD ["python", "app.py"]
+# 使用启动脚本作为入口点
+ENTRYPOINT ["/app/entrypoint.sh"]

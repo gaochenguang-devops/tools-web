@@ -1,9 +1,11 @@
 """
 编码工具相关路由
 """
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request
+from config import current_config
 from utils.encoding_tools import batch_encode_decode, generate_password, get_encoding_info, number_base_convert
 from utils.logger import app_logger, api_logger
+from utils.response import ok, bad_request, server_error
 
 encoding_bp = Blueprint('encoding', __name__, url_prefix='/api')
 
@@ -19,19 +21,19 @@ def encoding_convert():
         
         if not texts:
             api_logger.warning("Empty texts list for encoding conversion")
-            return jsonify({'error': '文本列表不能为空'}), 400
+            return bad_request('文本列表不能为空')
             
         if not operation:
             api_logger.warning("Missing operation for encoding conversion")
-            return jsonify({'error': '操作类型不能为空'}), 400
+            return bad_request('操作类型不能为空')
             
         result = batch_encode_decode(texts, operation, encoding_type, **options)
         api_logger.info(f"Encoding conversion successful - Operation: {operation}, Count: {len(texts)}")
-        return jsonify({'data': result})
+        return ok(data=result, message="编码转换成功")
         
     except Exception as e:
         app_logger.error(f"Encoding conversion failed - Operation: {operation}", exc_info=True)
-        return jsonify({'error': str(e)}), 400
+        return bad_request(str(e))
 
 
 @encoding_bp.route('/encoding/password', methods=['POST'])
@@ -45,9 +47,9 @@ def generate_password_api():
         include_symbols = data.get('includeSymbols', True)
         count = data.get('count', 1)
         
-        if count < 1 or count > 100:
+        if count < 1 or count > current_config.MAX_PASSWORD_COUNT:
             api_logger.warning(f"Invalid password count: {count}")
-            return jsonify({'error': '密码数量必须在1-100之间'}), 400
+            return bad_request(f'密码数量必须在1-{current_config.MAX_PASSWORD_COUNT}之间')
             
         passwords = []
         for _ in range(count):
@@ -61,11 +63,11 @@ def generate_password_api():
             passwords.append(password)
             
         api_logger.info(f"Password generation successful - Count: {count}, Length: {length}")
-        return jsonify({'data': passwords})
+        return ok(data=passwords, message="密码生成成功")
         
     except Exception as e:
         app_logger.error("Password generation failed", exc_info=True)
-        return jsonify({'error': str(e)}), 400
+        return bad_request(str(e))
 
 
 @encoding_bp.route('/encoding/base-convert', methods=['POST'])
@@ -78,7 +80,7 @@ def base_convert():
         
         if not numbers:
             api_logger.warning("Empty numbers list for base conversion")
-            return jsonify({'error': '数字列表不能为空'}), 400
+            return bad_request('数字列表不能为空')
             
         results = []
         for i, number in enumerate(numbers):
@@ -103,11 +105,11 @@ def base_convert():
                 })
         
         api_logger.info(f"Base conversion successful - From: {from_base}, To: {to_base}, Count: {len(numbers)}")
-        return jsonify({'data': results})
+        return ok(data=results, message="进制转换成功")
         
     except Exception as e:
         app_logger.error(f"Base conversion failed", exc_info=True)
-        return jsonify({'error': str(e)}), 400
+        return bad_request(str(e))
 
 
 @encoding_bp.route('/encoding/info', methods=['GET'])
@@ -115,7 +117,7 @@ def get_encoding_info_api():
     try:
         result = get_encoding_info()
         api_logger.info("Encoding info retrieved successfully")
-        return jsonify({'data': result})
+        return ok(data=result, message="编码工具信息获取成功")
     except Exception as e:
         app_logger.error("Failed to get encoding info", exc_info=True)
-        return jsonify({'error': str(e)}), 400
+        return bad_request(str(e))

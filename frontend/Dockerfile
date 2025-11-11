@@ -1,6 +1,9 @@
 # 构建阶段
 FROM node:18-alpine as build-stage
 
+# 配置阿里云Alpine镜像源（加速apk安装）
+RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.aliyun.com/g' /etc/apk/repositories
+
 # 设置工作目录
 WORKDIR /app
 
@@ -22,14 +25,12 @@ RUN npm install && npm run build
 # 生产阶段
 FROM nginx:alpine
 
-# 安装IPv6支持
-RUN apk add --no-cache iputils
+# 配置阿里云Alpine镜像源并安装工具（加速下载）
+RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.aliyun.com/g' /etc/apk/repositories && \
+    apk add --no-cache iputils wget
 
 # 复制构建结果
 COPY --from=build-stage /app/dist /usr/share/nginx/html
-
-# 复制nginx配置
-COPY default.conf /etc/nginx/conf.d/default.conf
 
 # 创建SSL目录
 RUN mkdir -p /etc/nginx/ssl

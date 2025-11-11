@@ -3,6 +3,7 @@ import socket
 from this import d
 import requests
 from typing import Dict, Any, List
+from config import current_config
 
 def get_network_info(ip, mask):
     """计算网络信息 - 支持IPv4和IPv6"""
@@ -513,12 +514,9 @@ def divide_network(network, divide_type, value, page=1, page_size=1000):
             # 计算子网数量
             subnet_count = 2**(new_prefix - net.prefixlen)
             
-            # 设置合理的限制
-            MAX_SUBNETS_TOTAL = 1000000  # 总数最多100万个子网
-            MAX_SUBNETS_PER_PAGE = 5000  # 每页最多5000个子网
-            
-            if subnet_count > MAX_SUBNETS_TOTAL:
-                raise ValueError(f'子网数量过大 ({subnet_count:,} 个)，最多支持 {MAX_SUBNETS_TOTAL:,} 个子网。'
+            # 使用配置中的限制
+            if subnet_count > current_config.MAX_SUBNETS_TOTAL:
+                raise ValueError(f'子网数量过大 ({subnet_count:,} 个)，最多支持 {current_config.MAX_SUBNETS_TOTAL:,} 个子网。'
                                f'建议使用更小的前缀长度差值。')
             
             # 分页处理

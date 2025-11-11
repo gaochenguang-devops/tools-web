@@ -1,7 +1,8 @@
 """
 IP工具相关路由
 """
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request
+from config import current_config
 from utils.ip_tools import (
     get_network_info, 
     summarize_ip_ranges,
@@ -15,6 +16,7 @@ from utils.ip_tools import (
     check_ip_contains, check_network_contains, batch_ip_compare, batch_network_compare
 )
 from utils.logger import app_logger, api_logger
+from utils.response import ok, bad_request, server_error, ErrorCode
 from middleware import get_client_ip
 
 ip_bp = Blueprint('ip', __name__, url_prefix='/api')
@@ -29,14 +31,14 @@ def calculate_network():
         
         if not ip or not mask:
             api_logger.warning(f"Invalid input - IP: {ip}, Mask: {mask}")
-            return jsonify({'error': 'IP和掩码不能为空'}), 400
+            return bad_request('IP和掩码不能为空')
             
         result = get_network_info(ip, mask)
         api_logger.info(f"Network calculation successful - IP: {ip}, Mask: {mask}")
-        return jsonify({'data': result})
+        return ok(data=result, message="网段计算成功")
     except Exception as e:
         app_logger.error(f"Network calculation failed - IP: {ip}, Mask: {mask}", exc_info=True)
-        return jsonify({'error': str(e)}), 400
+        return bad_request(str(e))
 
 
 @ip_bp.route('/ip/summary', methods=['POST'])
@@ -47,14 +49,14 @@ def summarize_ips():
         
         if not ip_ranges:
             api_logger.warning("Empty IP ranges list received")
-            return jsonify({'error': 'IP列表不能为空'}), 400
+            return bad_request('IP列表不能为空')
             
         result = summarize_ip_ranges(ip_ranges)
         api_logger.info(f"IP summary successful - Input count: {len(ip_ranges)}, Output count: {len(result)}")
-        return jsonify({'data': result})
+        return ok(data=result, message="IP汇总成功")
     except Exception as e:
         app_logger.error("IP summary failed", exc_info=True)
-        return jsonify({'error': str(e)}), 400
+        return bad_request(str(e))
 
 
 @ip_bp.route('/ip/convert', methods=['POST'])
@@ -67,12 +69,12 @@ def convert_ip():
         
         if not ips:
             api_logger.warning("Empty IP list for conversion")
-            return jsonify({'error': 'IP列表不能为空'}), 400
+            return bad_request('IP列表不能为空')
             
         if direction == 'v4tov6':
             if not ipv6_prefix:
                 api_logger.warning("Missing IPv6 prefix for v4tov6 conversion")
-                return jsonify({'error': 'IPv6前缀不能为空'}), 400
+                return bad_request('IPv6前缀不能为空')
             result = convert_ip_v4_to_v6(ips, ipv6_prefix)
             api_logger.info(f"IPv4 to IPv6 conversion successful - Count: {len(ips)}")
         elif direction == 'v6tov4':
@@ -80,12 +82,12 @@ def convert_ip():
             api_logger.info(f"IPv6 to IPv4 conversion successful - Count: {len(ips)}")
         else:
             api_logger.warning(f"Invalid conversion direction: {direction}")
-            return jsonify({'error': '无效的转换方向'}), 400
+            return bad_request('无效的转换方向')
             
-        return jsonify({'data': result})
+        return ok(data=result, message="IP转换成功")
     except Exception as e:
         app_logger.error("IP conversion failed", exc_info=True)
-        return jsonify({'error': str(e)}), 400
+        return bad_request(str(e))
 
 
 @ip_bp.route('/ip/format', methods=['POST'])
@@ -96,7 +98,7 @@ def format_ip():
         inputs = data.get('inputs', [])
 
         if not inputs:
-            return jsonify({'error': '请输入需要转换的内容'}), 400
+            return bad_request('请输入需要转换的内容')
 
         # 根据转换类型调用不同的转换函数
         convert_funcs = {
@@ -111,7 +113,7 @@ def format_ip():
         }
 
         if convert_type not in convert_funcs:
-            return jsonify({'error': '不支持的转换类型'}), 400
+            return bad_request('不支持的转换类型')
 
         # 执行转换
         results = []
@@ -120,12 +122,13 @@ def format_ip():
                 result = convert_funcs[convert_type](ip.strip())
                 results.append(result)
             except ValueError as e:
-                return jsonify({'error': f'输入格式错误: {str(e)}'}), 400
+                return bad_request(f'输入格式错误: {str(e)}')
 
-        return jsonify({'data': results})
+        return ok(data=results, message="格式转换成功")
 
     except Exception as e:
-        return jsonify({'error': f'转换失败: {str(e)}'}), 500
+        app_logger.error("Format conversion failed", exc_info=True)
+        return server_error(f'转换失败: {str(e)}')
 
 
 @ip_bp.route('/network/divide', methods=['POST'])
@@ -140,14 +143,14 @@ def divide_subnet():
         
         if not all([network, divide_type, value]):
             api_logger.warning(f"Incomplete parameters - Network: {network}, Type: {divide_type}, Value: {value}")
-            return jsonify({'error': '参数不完整'}), 400
+            return bad_request('参数不完整')
             
         result = divide_network(network, divide_type, value, page, page_size)
         api_logger.info(f"Network division successful - Network: {network}, Type: {divide_type}, Value: {value}, Page: {page}")
-        return jsonify({'data': result})
+        return ok(data=result, message="子网划分成功")
     except Exception as e:
         app_logger.error(f"Network division failed - Network: {network}", exc_info=True)
-        return jsonify({'error': str(e)}), 400
+        return bad_request(str(e))
 
 
 @ip_bp.route('/ip/location', methods=['POST'])
@@ -158,7 +161,7 @@ def get_ip_location():
         
         if not ips:
             api_logger.warning("Empty IP list for location query")
-            return jsonify({'error': 'IP列表不能为空'}), 400
+            return bad_request('IP列表不能为空')
             
         results = []
         for ip in ips:
@@ -166,10 +169,10 @@ def get_ip_location():
             results.append(result)
             
         api_logger.info(f"IP location query successful - Count: {len(ips)}")
-        return jsonify({'data': results})
+        return ok(data=results, message="IP归属地查询成功")
     except Exception as e:
         app_logger.error("IP location query failed", exc_info=True)
-        return jsonify({'error': str(e)}), 400
+        return bad_request(str(e))
 
 
 @ip_bp.route('/ip/current-location', methods=['GET'])
@@ -181,10 +184,10 @@ def get_current_ip_location():
         # 查询IP归属地
         result = query_ip_location(client_ip)
         api_logger.info(f"Current IP location query successful - IP: {client_ip}")
-        return jsonify({'data': result})
+        return ok(data=result, message="当前IP归属地查询成功")
     except Exception as e:
         app_logger.error(f"Current IP location query failed - IP: {client_ip}", exc_info=True)
-        return jsonify({'error': str(e)}), 400
+        return bad_request(str(e))
 
 
 @ip_bp.route('/ip/contains', methods=['POST'])
@@ -197,19 +200,19 @@ def check_ip_contains_api():
         
         if not network:
             api_logger.warning("Empty network for IP contains check")
-            return jsonify({'error': '网段不能为空'}), 400
+            return bad_request('网段不能为空')
             
         if not ip:
             api_logger.warning(f"Empty IP for contains check - Network: {network}")
-            return jsonify({'error': 'IP地址不能为空'}), 400
+            return bad_request('IP地址不能为空')
             
         result = check_ip_contains(network, ip)
         api_logger.info(f"IP contains check successful - Network: {network}, IP: {ip}, Contains: {result['contains']}")
-        return jsonify({'data': result})
+        return ok(data=result, message="IP包含检查完成")
         
     except Exception as e:
         app_logger.error(f"IP contains check failed - Network: {network}, IP: {ip}", exc_info=True)
-        return jsonify({'error': str(e)}), 400
+        return bad_request(str(e))
 
 
 @ip_bp.route('/network/contains', methods=['POST'])
@@ -222,19 +225,19 @@ def check_network_contains_api():
         
         if not parent_network:
             api_logger.warning("Empty parent network for network contains check")
-            return jsonify({'error': '父网段不能为空'}), 400
+            return bad_request('父网段不能为空')
             
         if not child_network:
             api_logger.warning(f"Empty child network for contains check - Parent: {parent_network}")
-            return jsonify({'error': '子网段不能为空'}), 400
+            return bad_request('子网段不能为空')
             
         result = check_network_contains(parent_network, child_network)
         api_logger.info(f"Network contains check successful - Parent: {parent_network}, Child: {child_network}, Relationship: {result.get('relationship')}")
-        return jsonify({'data': result})
+        return ok(data=result, message="网段包含检查完成")
         
     except Exception as e:
         app_logger.error(f"Network contains check failed - Parent: {parent_network}, Child: {child_network}", exc_info=True)
-        return jsonify({'error': str(e)}), 400
+        return bad_request(str(e))
 
 
 @ip_bp.route('/ip/batch-compare', methods=['POST'])
@@ -247,11 +250,11 @@ def batch_ip_compare_api():
         
         if not networks:
             api_logger.warning("Empty networks list for batch compare")
-            return jsonify({'error': '网段列表不能为空'}), 400
+            return bad_request('网段列表不能为空')
             
         if not ips:
             api_logger.warning("Empty IPs list for batch compare")
-            return jsonify({'error': 'IP地址列表不能为空'}), 400
+            return bad_request('IP地址列表不能为空')
             
         # 解析网段列表
         if isinstance(networks, str):
@@ -262,24 +265,21 @@ def batch_ip_compare_api():
             ips = [ip.strip() for ip in ips.split('\n') if ip.strip()]
             
         # 限制批量比较的数量，避免性能问题
-        MAX_NETWORKS = 50
-        MAX_IPS = 100
-        
-        if len(networks) > MAX_NETWORKS:
+        if len(networks) > current_config.MAX_NETWORKS_BATCH:
             api_logger.warning(f"Too many networks for batch compare: {len(networks)}")
-            return jsonify({'error': f'网段数量不能超过{MAX_NETWORKS}个，当前{len(networks)}个'}), 400
+            return bad_request(f'网段数量不能超过{current_config.MAX_NETWORKS_BATCH}个，当前{len(networks)}个')
             
-        if len(ips) > MAX_IPS:
+        if len(ips) > current_config.MAX_IPS_BATCH:
             api_logger.warning(f"Too many IPs for batch compare: {len(ips)}")
-            return jsonify({'error': f'IP地址数量不能超过{MAX_IPS}个，当前{len(ips)}个'}), 400
+            return bad_request(f'IP地址数量不能超过{current_config.MAX_IPS_BATCH}个，当前{len(ips)}个')
             
         result = batch_ip_compare(networks, ips)
         api_logger.info(f"Batch IP compare successful - Networks: {len(networks)}, IPs: {len(ips)}, Contains: {result['statistics']['contains_count']}")
-        return jsonify({'data': result})
+        return ok(data=result, message="批量IP对比完成")
         
     except Exception as e:
         app_logger.error(f"Batch IP compare failed", exc_info=True)
-        return jsonify({'error': str(e)}), 400
+        return bad_request(str(e))
 
 
 @ip_bp.route('/network/batch-compare', methods=['POST'])
@@ -293,26 +293,25 @@ def batch_network_compare_api():
         # 输入验证
         if not parent_networks:
             api_logger.warning("Empty parent networks for batch network compare")
-            return jsonify({'error': '父网段列表不能为空'}), 400
+            return bad_request('父网段列表不能为空')
             
         if not child_networks:
             api_logger.warning("Empty child networks for batch network compare")
-            return jsonify({'error': '子网段列表不能为空'}), 400
+            return bad_request('子网段列表不能为空')
         
         # 限制数量防止性能问题
-        MAX_NETWORKS = 50
-        if len(parent_networks) > MAX_NETWORKS:
+        if len(parent_networks) > current_config.MAX_NETWORKS_BATCH:
             api_logger.warning(f"Too many parent networks for batch compare: {len(parent_networks)}")
-            return jsonify({'error': f'父网段数量不能超过{MAX_NETWORKS}个，当前{len(parent_networks)}个'}), 400
+            return bad_request(f'父网段数量不能超过{current_config.MAX_NETWORKS_BATCH}个，当前{len(parent_networks)}个')
             
-        if len(child_networks) > MAX_NETWORKS:
+        if len(child_networks) > current_config.MAX_NETWORKS_BATCH:
             api_logger.warning(f"Too many child networks for batch compare: {len(child_networks)}")
-            return jsonify({'error': f'子网段数量不能超过{MAX_NETWORKS}个，当前{len(child_networks)}个'}), 400
+            return bad_request(f'子网段数量不能超过{current_config.MAX_NETWORKS_BATCH}个，当前{len(child_networks)}个')
             
         result = batch_network_compare(parent_networks, child_networks)
         api_logger.info(f"Batch network compare successful - Parent networks: {len(parent_networks)}, Child networks: {len(child_networks)}")
-        return jsonify({'data': result})
+        return ok(data=result, message="批量网段对比完成")
         
     except Exception as e:
         app_logger.error(f"Batch network compare failed", exc_info=True)
-        return jsonify({'error': str(e)}), 400
+        return bad_request(str(e))

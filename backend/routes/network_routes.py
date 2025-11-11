@@ -2,9 +2,11 @@
 网络测试相关路由
 """
 from flask import Blueprint, request, jsonify
+from config import current_config
 from utils.dns_tools import query_dns_records
 from utils.network_tools import ping_host, scan_ports, traceroute, ping_stream, port_scan_stream, scan_sessions, traceroute_stream, tcping, tcping_stream
 from utils.logger import app_logger, api_logger
+from utils.response import ok, bad_request, server_error
 
 def batch_ping(hosts, count=4, timeout=3):
     """批量ping多个主机"""
@@ -26,18 +28,18 @@ def query_dns():
         
         if not domain:
             api_logger.warning("Empty domain for DNS query")
-            return jsonify({'error': '域名不能为空'}), 400
+            return bad_request('域名不能为空')
             
         if not record_types:
             api_logger.warning(f"No record types specified for domain: {domain}")
-            return jsonify({'error': '记录类型不能为空'}), 400
+            return bad_request('记录类型不能为空')
             
         results = query_dns_records(domain, record_types)
         api_logger.info(f"DNS query successful - Domain: {domain}, Types: {record_types}")
-        return jsonify({'data': results})
+        return ok(data=results, message="DNS查询成功")
     except Exception as e:
         app_logger.error(f"DNS query failed - Domain: {domain}", exc_info=True)
-        return jsonify({'error': str(e)}), 400
+        return bad_request(str(e))
 
 
 @network_bp.route('/network/ping', methods=['POST'])
@@ -50,22 +52,22 @@ def ping_test():
         
         if not hosts:
             api_logger.warning("Empty hosts list for ping test")
-            return jsonify({'error': '主机列表不能为空'}), 400
+            return bad_request('主机列表不能为空')
             
         if len(hosts) == 1:
             # 单个主机ping
             result = ping_host(hosts[0], count, timeout)
             api_logger.info(f"Ping test successful - Host: {hosts[0]}")
-            return jsonify({'data': result})
+            return ok(data=result, message="Ping测试完成")
         else:
             # 批量ping
             results = batch_ping(hosts, count, timeout)
             api_logger.info(f"Batch ping test successful - Hosts count: {len(hosts)}")
-            return jsonify({'data': results})
+            return ok(data=results, message="批量Ping测试完成")
             
     except Exception as e:
         app_logger.error("Ping test failed", exc_info=True)
-        return jsonify({'error': str(e)}), 400
+        return bad_request(str(e))
 
 
 @network_bp.route('/network/port-scan', methods=['POST'])
@@ -78,25 +80,24 @@ def port_scan():
         
         if not host:
             api_logger.warning("Empty host for port scan")
-            return jsonify({'error': '主机不能为空'}), 400
+            return bad_request('主机不能为空')
             
         if not ports:
             api_logger.warning(f"Empty ports list for host: {host}")
-            return jsonify({'error': '端口列表不能为空'}), 400
+            return bad_request('端口列表不能为空')
         
         # 端口数量限制验证
-        MAX_PORTS = 200
-        if len(ports) > MAX_PORTS:
+        if len(ports) > current_config.MAX_PORT_SCAN:
             api_logger.warning(f"Port scan request exceeds limit - Host: {host}, Ports: {len(ports)}")
-            return jsonify({'error': f'端口数量不能超过{MAX_PORTS}个，当前请求{len(ports)}个端口'}), 400
+            return bad_request(f'端口数量不能超过{current_config.MAX_PORT_SCAN}个，当前请求{len(ports)}个端口')
             
         result = scan_ports(host, ports, timeout)
         api_logger.info(f"Port scan successful - Host: {host}, Ports: {len(ports)}")
-        return jsonify({'data': result})
+        return ok(data=result, message="端口扫描完成")
         
     except Exception as e:
         app_logger.error(f"Port scan failed - Host: {host}", exc_info=True)
-        return jsonify({'error': str(e)}), 400
+        return bad_request(str(e))
 
 
 @network_bp.route('/network/traceroute', methods=['POST'])
@@ -108,15 +109,15 @@ def trace_route():
         
         if not host:
             api_logger.warning("Empty host for traceroute")
-            return jsonify({'error': '主机不能为空'}), 400
+            return bad_request('主机不能为空')
             
         result = traceroute(host, max_hops)
         api_logger.info(f"Traceroute successful - Host: {host}")
-        return jsonify({'data': result})
+        return ok(data=result, message="路由追踪完成")
         
     except Exception as e:
         app_logger.error(f"Traceroute failed - Host: {host}", exc_info=True)
-        return jsonify({'error': str(e)}), 400
+        return bad_request(str(e))
 
 
 @network_bp.route('/network/ping-stream', methods=['GET'])
@@ -165,18 +166,19 @@ def stop_port_scan():
         session_id = data.get('session_id')
         
         if not session_id:
-            return jsonify({'error': '会话ID不能为空'}), 400
+            return bad_request('会话ID不能为空')
         
         if session_id in scan_sessions:
             scan_sessions[session_id].set()
             api_logger.info(f"Port scan stopped - Session: {session_id}")
-            return jsonify({'message': '扫描已停止'})
+            return ok(message='扫描已停止')
         else:
-            return jsonify({'error': '扫描会话不存在或已结束'}), 404
+            from utils.response import not_found
+            return not_found('扫描会话不存在或已结束')
             
     except Exception as e:
         app_logger.error(f"Stop port scan failed", exc_info=True)
-        return jsonify({'error': str(e)}), 400
+        return bad_request(str(e))
 
 
 @network_bp.route('/network/port-scan-stream', methods=['GET'])
@@ -202,10 +204,9 @@ def port_scan_stream_api():
             return jsonify({'error': '端口格式错误'}), 400
         
         # 端口数量限制验证
-        MAX_PORTS = 200
-        if len(ports) > MAX_PORTS:
+        if len(ports) > current_config.MAX_PORT_SCAN:
             api_logger.warning(f"Port scan request exceeds limit - Host: {host}, Ports: {len(ports)}")
-            return jsonify({'error': f'端口数量不能超过{MAX_PORTS}个，当前请求{len(ports)}个端口'}), 400
+            return jsonify({'error': f'端口数量不能超过{current_config.MAX_PORT_SCAN}个，当前请求{len(ports)}个端口'}), 400
         
         # 创建扫描会话
         import uuid
@@ -301,11 +302,11 @@ def tcping_test():
         
         if not host:
             api_logger.warning("Empty host for tcping test")
-            return jsonify({'error': '主机不能为空'}), 400
+            return bad_request('主机不能为空')
             
         if not port:
             api_logger.warning(f"Empty port for tcping test - Host: {host}")
-            return jsonify({'error': '端口不能为空'}), 400
+            return bad_request('端口不能为空')
             
         try:
             port = int(port)
@@ -313,15 +314,15 @@ def tcping_test():
                 raise ValueError("端口范围错误")
         except ValueError:
             api_logger.warning(f"Invalid port for tcping test - Host: {host}, Port: {port}")
-            return jsonify({'error': '端口必须是1-65535之间的数字'}), 400
+            return bad_request('端口必须是1-65535之间的数字')
             
         result = tcping(host, port, count, timeout)
         api_logger.info(f"TCPing test successful - Host: {host}, Port: {port}")
-        return jsonify({'data': result})
+        return ok(data=result, message="TCPing测试完成")
         
     except Exception as e:
         app_logger.error(f"TCPing test failed - Host: {host}, Port: {port}", exc_info=True)
-        return jsonify({'error': str(e)}), 400
+        return bad_request(str(e))
 
 
 @network_bp.route('/network/tcping-stream', methods=['GET'])

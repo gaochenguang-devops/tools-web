@@ -11,6 +11,8 @@ const LoanCalc = () => import('../views/LoanCalc.vue');
 const NetworkTest = () => import('../views/NetworkTest.vue');
 const EncodingTools = () => import('../views/EncodingTools.vue');
 const IpContains = () => import('../views/IpContains.vue');
+const AdminStats = () => import('../views/AdminStats.vue');
+const NotFound = () => import('../views/NotFound.vue');
 
 const routes = [
   { path: '/', redirect: '/network-calc' },
@@ -23,7 +25,11 @@ const routes = [
   { path: '/loan-calc', name: 'LoanCalc', component: LoanCalc },
   { path: '/network-test', name: 'NetworkTest', component: NetworkTest },
   { path: '/encoding-tools', name: 'EncodingTools', component: EncodingTools },
-  { path: '/ip-contains', name: 'IpContains', component: IpContains }
+  { path: '/ip-contains', name: 'IpContains', component: IpContains },
+  // 隐藏的管理后台路由（需要密码访问）
+  { path: '/admin-stats-dashboard', name: 'AdminStats', component: AdminStats, meta: { hidden: true } },
+  // 404 页面 - 必须放在最后
+  { path: '/:pathMatch(.*)*', name: 'NotFound', component: NotFound }
 ];
 
 const router = createRouter({
