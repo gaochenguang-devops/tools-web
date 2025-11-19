@@ -1,0 +1,17 @@
+---
+# TLS Secret
+apiVersion: v1
+kind: Secret
+metadata:
+  name: nettools-tls
+  namespace: nettools
+type: kubernetes.io/tls
+stringData:
+  tls.crt: |
+    -----BEGIN CERTIFICATE-----
+    xxx
+    -----END CERTIFICATE-----
+  tls.key: |
+    -----BEGIN RSA PRIVATE KEY-----
+    xxx
+    -----END RSA PRIVATE KEY-----

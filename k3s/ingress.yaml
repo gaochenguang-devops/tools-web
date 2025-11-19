@@ -1,0 +1,22 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: nettools-ingress
+  namespace: nettools
+spec:
+  ingressClassName: traefik
+  tls:
+  - hosts:
+    - tools.451107.xyz
+    secretName: nettools-tls
+  rules:
+  - host: tools.451107.xyz
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: frontend-http
+            port:
+              number: 80

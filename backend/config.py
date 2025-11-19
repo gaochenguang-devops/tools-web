@@ -30,11 +30,6 @@ class Config:
     # 是否启用历史记录功能
     ENABLE_QUERY_HISTORY = os.getenv('ENABLE_QUERY_HISTORY', 'true').lower() in ['1', 'true', 'yes']
     
-    # ==================== 管理员密码配置 ====================
-    # 管理员密码（明文）
-    # ⚠️ 生产环境请务必修改此密码！
-    ADMIN_PASSWORD = 'Szsm@123'
-    
     # ==================== 功能限制配置 ====================
     # 端口扫描限制
     MAX_PORT_SCAN = int(os.getenv('MAX_PORT_SCAN', '200'))

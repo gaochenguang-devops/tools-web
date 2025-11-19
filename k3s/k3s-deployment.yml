@@ -1,0 +1,408 @@
+---
+# Namespace
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: nettools
+
+---
+# Backend ConfigMap
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-config
+  namespace: nettools
+data:
+  FLASK_ENV: "production"
+  FLASK_DEBUG: "0"
+  FLASK_HOST: "0.0.0.0"
+  FLASK_PORT: "5000"
+
+---
+# Backend PersistentVolume (logs)
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: backend-logs-pv
+  namespace: nettools
+spec:
+  capacity:
+    storage: 5Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-path
+  hostPath:
+    path: /data/nettools/backend/logs
+    type: DirectoryOrCreate
+
+---
+# Backend PersistentVolume (data)
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: backend-data-pv
+  namespace: nettools
+spec:
+  capacity:
+    storage: 10Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-path
+  hostPath:
+    path: /data/nettools/backend/data
+    type: DirectoryOrCreate
+
+---
+# Backend PersistentVolumeClaim (logs)
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: backend-logs-pvc
+  namespace: nettools
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 5Gi
+  volumeName: backend-logs-pv
+
+---
+# Backend PersistentVolumeClaim (data)
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: backend-data-pvc
+  namespace: nettools
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 10Gi
+  volumeName: backend-data-pv
+
+---
+# Frontend PersistentVolume (ssl)
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: frontend-ssl-pv
+  namespace: nettools
+spec:
+  capacity:
+    storage: 1Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-path
+  hostPath:
+    path: /data/nettools/frontend/ssl
+    type: DirectoryOrCreate
+
+---
+# Frontend PersistentVolume (config)
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: frontend-config-pv
+  namespace: nettools
+spec:
+  capacity:
+    storage: 1Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-path
+  hostPath:
+    path: /data/nettools/frontend/config
+    type: DirectoryOrCreate
+
+---
+# Frontend PersistentVolume (cache)
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: frontend-cache-pv
+  namespace: nettools
+spec:
+  capacity:
+    storage: 2Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-path
+  hostPath:
+    path: /data/nettools/frontend/cache
+    type: DirectoryOrCreate
+
+---
+# Frontend PersistentVolume (logs)
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: frontend-logs-pv
+  namespace: nettools
+spec:
+  capacity:
+    storage: 2Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-path
+  hostPath:
+    path: /data/nettools/frontend/logs
+    type: DirectoryOrCreate
+
+---
+# Frontend PersistentVolumeClaim (ssl)
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: frontend-ssl-pvc
+  namespace: nettools
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 1Gi
+  volumeName: frontend-ssl-pv
+
+---
+# Frontend PersistentVolumeClaim (config)
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: frontend-config-pvc
+  namespace: nettools
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 1Gi
+  volumeName: frontend-config-pv
+
+---
+# Frontend PersistentVolumeClaim (cache)
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: frontend-cache-pvc
+  namespace: nettools
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 2Gi
+  volumeName: frontend-cache-pv
+
+---
+# Frontend PersistentVolumeClaim (logs)
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: frontend-logs-pvc
+  namespace: nettools
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 2Gi
+  volumeName: frontend-logs-pv
+
+---
+# Backend Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: nettools
+  labels:
+    app: backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      containers:
+      - name: backend
+        image: nettools-backend:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 5000
+          name: http
+        envFrom:
+        - configMapRef:
+            name: backend-config
+        volumeMounts:
+        - name: logs
+          mountPath: /app/logs
+        - name: data
+          mountPath: /app/data
+        resources:
+          limits:
+            cpu: "1.0"
+            memory: "1Gi"
+          requests:
+            cpu: "0.5"
+            memory: "512Mi"
+        livenessProbe:
+          httpGet:
+            path: /api/health
+            port: 5000
+          initialDelaySeconds: 40
+          periodSeconds: 30
+          timeoutSeconds: 10
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /api/health
+            port: 5000
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+      volumes:
+      - name: logs
+        persistentVolumeClaim:
+          claimName: backend-logs-pvc
+      - name: data
+        persistentVolumeClaim:
+          claimName: backend-data-pvc
+      restartPolicy: Always
+
+---
+# Backend Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: nettools
+  labels:
+    app: backend
+spec:
+  type: ClusterIP
+  ports:
+  - port: 5000
+    targetPort: 5000
+    protocol: TCP
+    name: http
+  selector:
+    app: backend
+
+---
+# Frontend Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: nettools
+  labels:
+    app: frontend
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      containers:
+      - name: frontend
+        image: nettools-frontend:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 443
+          name: https
+        volumeMounts:
+        - name: ssl
+          mountPath: /etc/nginx/ssl
+          readOnly: true
+        - name: config
+          mountPath: /etc/nginx/conf.d
+          readOnly: true
+        - name: cache
+          mountPath: /var/cache/nginx
+        - name: logs
+          mountPath: /var/log/nginx
+        resources:
+          limits:
+            cpu: "0.5"
+            memory: "512Mi"
+          requests:
+            cpu: "0.25"
+            memory: "256Mi"
+        livenessProbe:
+          exec:
+            command:
+            - /bin/sh
+            - -c
+            - wget --quiet --tries=1 --spider --no-check-certificate http://localhost || exit 1
+          initialDelaySeconds: 40
+          periodSeconds: 30
+          timeoutSeconds: 10
+          failureThreshold: 3
+        readinessProbe:
+          exec:
+            command:
+            - /bin/sh
+            - -c
+            - wget --quiet --tries=1 --spider --no-check-certificate http://localhost || exit 1
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+      volumes:
+      - name: ssl
+        persistentVolumeClaim:
+          claimName: frontend-ssl-pvc
+      - name: config
+        persistentVolumeClaim:
+          claimName: frontend-config-pvc
+      - name: cache
+        persistentVolumeClaim:
+          claimName: frontend-cache-pvc
+      - name: logs
+        persistentVolumeClaim:
+          claimName: frontend-logs-pvc
+      restartPolicy: Always
+
+---
+# Frontend HTTP Service (for Ingress)
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-http
+  namespace: nettools
+  labels:
+    app: frontend
+spec:
+  type: ClusterIP
+  # 保留源 IP 信息，用于获取真实客户端 IP
+  externalTrafficPolicy: Local
+  ports:
+  - port: 80
+    targetPort: 80
+    protocol: TCP
+    name: http
+  selector:
+    app: frontend
